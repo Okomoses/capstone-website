@@ -1,0 +1,11 @@
+# Operating system noise
+.DS_Store
+Thumbs.db
+
+# Editor noise
+.vscode/
+.idea/
+
+# Never commit secrets
+.env
+*.key

@@ -1,0 +1,144 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:[STRIPPED] base-uri 'self'; form-action 'self'">
+<meta name="referrer" content="no-referrer">
+<title>Concepts · Built in the Open</title>
+<meta name="description" content="The core concepts behind the ticket system: atomicity, pure functions, dependency injection, state machines, signing, and failing safely.">
+<link rel="stylesheet" href="assets/style.css">
+<script src="assets/main.js" defer></script>
+</head>
+<body>
+<header class="topbar">
+  <a class="brand" href="index.html">Built in the Open</a>
+  <nav>
+    <a href="index.html#builds">Builds</a>
+    <a href="concepts.html">Concepts</a>
+    <a href="mistakes.html">Mistakes</a>
+    <a href="final.html">Final</a>
+  </nav>
+</header>
+
+<main class="wrap">
+  <article class="prose">
+    <p class="badge">CONCEPTS</p>
+    <h1>Concepts That Carried the System</h1>
+    <p class="lede">Nine builds, a handful of ideas reused relentlessly. Each concept below names where it appeared and links to the build that proved it.</p>
+    <p>Click any part below to open it.</p>
+
+    <nav class="toc" aria-label="On this page">
+      <strong>On this page</strong>
+      <ol>
+        <li><a href="#part-1">Atomicity: check and act as one</a></li>
+        <li><a href="#part-2">Pure functions and injected dependencies</a></li>
+        <li><a href="#part-3">State machines and guarded transitions</a></li>
+        <li><a href="#part-4">Hashing, signing, and constant time</a></li>
+        <li><a href="#part-5">Borders, validation, and failing safely</a></li>
+      </ol>
+    </nav>
+
+    <details class="part-card" id="part-1">
+      <summary>Part 1: Atomicity: check and act as one</summary>
+      <div class="part-body">
+        <p>The most expensive lesson in the project. Reading available seats, deciding there are enough, then writing the reservation is three steps, and another buyer can slip between them. Fifty buyers took one seat that way.</p>
+        <p>The fix, in <a href="build-05.html">Build 5</a>: one conditional update that checks capacity and reserves in the same indivisible operation, then inspect whether a row actually changed. The same pattern returned in <a href="build-09.html">Build 9</a> for check-in, where two scanners racing one ticket produce one admission and one refusal, and in <a href="build-08.html">Build 8</a>, where waitlist offers reserve seats before offering them.</p>
+        <p>General rule: whenever correctness depends on a value not changing between reading and writing, merge the read and write into one atomic operation, or lock. Never check-then-act on shared state.</p>
+        <div class="callout">
+          <strong>Remember</strong>
+          If two actors can interleave, they eventually will. Design for the interleave.
+        </div>
+      </div>
+    </details>
+
+    <nav class="part-nav" aria-label="Part navigation">
+      <a href="#part-1">← Part 1 start</a>
+      <a href="#part-2">Part 2: Pure functions →</a>
+    </nav>
+
+    <details class="part-card" id="part-2">
+      <summary>Part 2: Pure functions and injected dependencies</summary>
+      <div class="part-body">
+        <p>A pure function returns the same output for the same input and touches nothing outside itself. The refund policy in <a href="build-08.html">Build 8</a> is pure: amount, start time, and now go in; percent and refund cents come out. Boundary tests become trivial, and the preview can never disagree with the real cancellation because both call the same function.</p>
+        <p>Everything impure, time, storage, payment, randomness, is injected as a dependency instead of reached for directly. Services receive a repository, a gateway, and a clock. Production passes SQLite, the mock gateway, and the system clock. Tests pass in-memory fakes and a clock they can advance 11 minutes instantly.</p>
+        <p>This is why the suite reached 149 tests: the interesting logic never needed a real database, real time, or real money to be exercised.</p>
+        <div class="callout">
+          <strong>Remember</strong>
+          Push impurity to the edges, inject it, and keep the core pure and testable.
+        </div>
+      </div>
+    </details>
+
+    <nav class="part-nav" aria-label="Part navigation">
+      <a href="#part-1">← Part 1: Atomicity</a>
+      <a href="#part-3">Part 3: State machines →</a>
+    </nav>
+
+    <details class="part-card" id="part-3">
+      <summary>Part 3: State machines and guarded transitions</summary>
+      <div class="part-body">
+        <p>Bookings move pending to paid, cancelled, refunded, or expired. Events move draft to published to cancelled. Waitlist entries move waiting to offered to accepted or expired. Each is a state machine: a fixed set of states, and transitions allowed only from specific states.</p>
+        <p>The guard is the point. Only a pending booking can expire, so double-expiry cannot release seats twice. A cancelled event cannot be republished. An offered waitlist entry transitions atomically from waiting, so two offers cannot claim the same person. See <a href="build-08.html">Build 8</a> and <a href="build-09.html">Build 9</a>.</p>
+        <p>When you can draw the states and arrows on paper, illegal situations become unrepresentable instead of merely checked for.</p>
+        <div class="callout">
+          <strong>Remember</strong>
+          Model the lifecycle explicitly. Guard every transition by its starting state.
+        </div>
+      </div>
+    </details>
+
+    <nav class="part-nav" aria-label="Part navigation">
+      <a href="#part-2">← Part 2: Pure functions</a>
+      <a href="#part-4">Part 4: Hashing and signing →</a>
+    </nav>
+
+    <details class="part-card" id="part-4">
+      <summary>Part 4: Hashing, signing, and constant time</summary>
+      <div class="part-body">
+        <p>Two different tools, often confused. Hashing passwords with scrypt in <a href="build-07.html">Build 7</a> is one-way and deliberately slow, with a unique salt per password, so a stolen database resists cracking. Signing tokens and tickets with HMAC-SHA256 proves data was produced by the server and not altered; the data stays readable, authenticity is what is protected.</p>
+        <p>Both verifications compare in constant time with <code>timingSafeEqual</code>, because ordinary comparison leaks how many leading bytes matched through response timing. Secrets are separated by purpose, token secret versus ticket secret, and the server refuses to start if they are missing or identical.</p>
+        <p>Errors are deliberately uniform: invalid credentials, invalid ticket code, unauthenticated. The system never tells an attacker which check failed.</p>
+        <div class="callout">
+          <strong>Remember</strong>
+          Hash secrets slowly. Sign claims. Compare in constant time. Reveal nothing in errors.
+        </div>
+      </div>
+    </details>
+
+    <nav class="part-nav" aria-label="Part navigation">
+      <a href="#part-3">← Part 3: State machines</a>
+      <a href="#part-5">Part 5: Borders and failing safely →</a>
+    </nav>
+
+    <details class="part-card" id="part-5">
+      <summary>Part 5: Borders, validation, and failing safely</summary>
+      <div class="part-body">
+        <p>Every border translates and validates. The API layer in <a href="build-04.html">Build 4</a> turns HTTP into domain calls and domain errors into status codes that tell the truth. The repository mappers in <a href="build-05.html">Build 5</a> translate database rows into domain shapes. The frontend wrapper in <a href="build-06.html">Build 6</a> converts naira to cents, attaches auth, and turns error payloads into messages. Money is integer cents inside, display strings outside, never mixed.</p>
+        <p>Failing safely has three flavours in this system. Fail closed: a malformed password record verifies as false, nobody gets in. Fail fast: missing secrets stop startup. Fail honestly: status codes and error codes name the real problem, sold out, expired, forbidden, already checked in.</p>
+        <p>And the meta-concept from <a href="build-06.html">Build 6</a>: verify effects, not appearances. A seat count that decrements proves wiring. A pretty page proves nothing.</p>
+        <div class="callout">
+          <strong>Remember</strong>
+          Validate at borders, convert at borders, and choose how each failure behaves before it happens.
+        </div>
+      </div>
+    </details>
+
+    <nav class="part-nav" aria-label="Part navigation">
+      <a href="#part-4">← Part 4: Hashing and signing</a>
+      <a href="#part-1">Back to contents ↑</a>
+    </nav>
+
+    <nav class="pager" aria-label="Page navigation">
+      <a href="index.html">← Home</a>
+      <a href="mistakes.html">Mistakes →</a>
+    </nav>
+  </article>
+</main>
+
+<footer>
+  <span>Built in the Open · A capstone learning site</span>
+  <span>Plain HTML, CSS, and JavaScript. No trackers. No frameworks.</span>
+</footer>
+</body>
+</html>

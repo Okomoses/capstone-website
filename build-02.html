@@ -1,0 +1,284 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:[STRIPPED] base-uri 'self'; form-action 'self'">
+<meta name="referrer" content="no-referrer">
+<title>Build 2: Search, Sorting, and Queues · Built in the Open</title>
+<meta name="description" content="Build 2 of the ticket system: event search and filtering, merge sort, a linked-list waitlist queue, lookup benchmarks, and quality tests.">
+<link rel="stylesheet" href="assets/style.css">
+<script src="assets/main.js" defer></script>
+</head>
+<body>
+<header class="topbar">
+  <a class="brand" href="index.html">Built in the Open</a>
+  <nav>
+    <a href="index.html#builds">Builds</a>
+    <a href="concepts.html">Concepts</a>
+    <a href="mistakes.html">Mistakes</a>
+    <a href="final.html">Final</a>
+  </nav>
+</header>
+
+<main class="wrap">
+  <article class="prose">
+    <p class="badge">BUILD 2 · QUALITY</p>
+    <h1>Search, Sorting, and Queues</h1>
+    <p class="lede">Build 1 made the rules. Build 2 makes finding things fast, ordering them fairly, and proving the rules hold under test.</p>
+    <p>Click any part below to open it. Inside each part you will find the real code first, then a simple explanation of what every item does.</p>
+
+    <nav class="toc" aria-label="On this page">
+      <strong>On this page</strong>
+      <ol>
+        <li><a href="#part-1">Overview and the files</a></li>
+        <li><a href="#part-2">filterEvents: searching summaries</a></li>
+        <li><a href="#part-3">mergeSort: ordering without mutating</a></li>
+        <li><a href="#part-4">waitlistQueue: a real linked-list queue</a></li>
+        <li><a href="#part-5">Benchmarks, tests, proof, and limits</a></li>
+      </ol>
+    </nav>
+
+    <details class="part-card" id="part-1">
+      <summary>Part 1: Overview and the files</summary>
+      <div class="part-body">
+        <p>Build 2 answers three questions Build 1 left open. How does a buyer find the right event among many? In what order should results appear? And how does the waitlist stay fair when people join and leave?</p>
+        <p><code>src/domain/eventSearch.js</code> filters and sorts event summaries by text, city, date range, price, and availability. <code>src/domain/sorting.js</code> implements merge sort by hand. <code>src/domain/waitlistsQueue.js</code> implements the waitlist as a linked-list queue with private head, tail, and size. <code>scripts/benchmark-lookup.js</code> measures Map lookup against array search. The tests live in <code>test/build-2-search.test.js</code>, <code>test/build-2-quality.test.js</code>, <code>test/build-2-unpublish.test.js</code>, <code>test/eventSearch.test.js</code>, and <code>test/sorting.test.js</code>.</p>
+        <p><strong>Honest note:</strong> search exists in two places. <code>inventory.js</code> exports a <code>searchEvents(store, ...)</code> that works on the store, and <code>eventSearch.js</code> exports a <code>searchEvents(summaries, ...)</code> that works on summary objects. The summary version is the cleaner design, because it searches plain data and can be tested without building a store. Naming the duplication is better than hiding it.</p>
+        <div class="callout">
+          <strong>The lesson</strong>
+          Build 2 is about quality: speed, stability, and reliability, each one measured or tested rather than claimed.
+        </div>
+      </div>
+    </details>
+
+    <nav class="part-nav" aria-label="Part navigation">
+      <a href="#part-1">← Part 1 start</a>
+      <a href="#part-2">Part 2: filterEvents →</a>
+    </nav>
+
+    <details class="part-card" id="part-2">
+      <summary>Part 2: filterEvents: searching summaries</summary>
+      <div class="part-body">
+        <pre><code>function parseBound(value, isTo) {
+    if(/^\d{4}-\d{2}-\d{2}$/.test(value)) {
+        return isTo
+            ? new Date(value + "T23:59:59.999Z")
+            : new Date(value + "T00:00:00.000Z");
+    }
+    return new Date(value);
+}
+
+export function filterEvents(summaries, criteria = {}) {
+    if (criteria.from) {
+        const d = new Date(criteria.from);
+        if (isNaN(d.getTime()))
+            throw new DomainError("VALIDATION", "invalid 'from' date");
+    }
+    if (criteria.to) {
+        const d = new Date(criteria.to);
+        if (isNaN(d.getTime()))
+            throw new DomainError("VALIDATION", "invalid 'to' date");
+    }
+
+    const {q, city, from, to, maxPriceCents, onlyAvailable} = criteria;
+    const fromDate = from !== undefined ? parseBound(from, false) : null;
+    const toDate = to !== undefined ? parseBound(to, true) : null;
+    const qLower = (q || "").toLowerCase();
+    const cityLower = (city || "").toLowerCase();
+
+    return summaries.filter((s) =&gt; {
+        if (qLower) {
+            const title = (s.title || "").toLowerCase();
+            const venue = (s.venue || "").toLowerCase();
+            if (!title.includes(qLower) &amp;&amp; !venue.includes(qLower)) return false;
+        }
+        if (cityLower &amp;&amp; (s.city || "").toLowerCase() !== cityLower) return false;
+        if (fromDate &amp;&amp; new Date(s.date) &lt; fromDate) return false;
+        if (toDate &amp;&amp; new Date(s.date) &gt; toDate) return false;
+        if (maxPriceCents !== undefined){
+            if (s.minPriceCents === null || s.minPriceCents === undefined) return false;
+            if (s.minPriceCents &gt; maxPriceCents) return false;
+        }
+        if (onlyAvailable &amp;&amp; !(s.availableSeats &gt; 0)) return false;
+        return true;
+    });
+}</code></pre>
+        <p><strong>Simple explanation:</strong> every criterion is optional. No criteria means everything passes. Each check can only reject; an event must survive all of them. That shape, a list of independent refusals, is easy to extend: a new filter is one more <code>if</code> that returns false.</p>
+        <p><code>parseBound</code> fixes a classic date bug. If a user searches <code>to: "2026-12-05"</code>, they mean the whole day, not midnight at its start. So a date-only <code>to</code> becomes <code>T23:59:59.999Z</code>, the last instant of that day, and a date-only <code>from</code> becomes <code>T00:00:00.000Z</code>, the first instant. The test named "date-only to includes whole number" proves both events that day are found. The name is imperfect; the behaviour is right.</p>
+        <p>Text search checks title <em>and</em> venue, case-insensitively, by lowercasing both sides once. City must match exactly, also case-insensitively. Price uses <code>minPriceCents</code>, the cheapest tier, and an event with no price is excluded when a maximum is set, because unknown is not the same as cheap. <code>onlyAvailable</code> requires <code>availableSeats &gt; 0</code>.</p>
+        <p>Bad dates throw <code>DomainError</code> with code <code>VALIDATION</code>, the same language as Build 1. There is also commented-out older validation in the file, including an unused <code>isvalidDateString</code> helper. Dead code is a small honesty debt: it should be deleted, because the next reader cannot tell whether it is history or a warning.</p>
+
+        <h2>Sorting choices and searchEvents</h2>
+        <pre><code>export function sortEvents(summaries, sortBy = "date") {
+    const compare = compareBy(sortBy);
+    return mergeSort(summaries, compare);
+}
+
+export function searchEvents(summaries, criteria = {}) {
+    const { sortBy = "date", ...filterCriteria} = criteria;
+    const filtered = filterEvents(summaries, filterCriteria);
+    return sortEvents(filtered, sortBy);
+}</code></pre>
+        <p><strong>Simple explanation:</strong> <code>compareBy</code> builds a comparison function for <code>date</code>, <code>price</code>, or <code>availableSeats</code>, and throws <code>VALIDATION</code> for anything else. Every comparison falls back to title, then id, so equal items always order the same way. Deterministic order means tests and users see stable results. Price sorting treats a missing price as infinity, so unpriced events sink to the end instead of crashing. Seats sort descending, most available first, because that is what a buyer wants.</p>
+        <p><code>searchEvents</code> separates <code>sortBy</code> from the filter criteria with rest destructuring, filters first, then sorts only what survived. Filtering before sorting is the efficient order: never sort items you are about to throw away.</p>
+        <div class="callout">
+          <strong>The lesson</strong>
+          Optional criteria, independent refusals, whole-day date bounds, deterministic tie-breaks. Search quality lives in these details.
+        </div>
+      </div>
+    </details>
+
+    <nav class="part-nav" aria-label="Part navigation">
+      <a href="#part-1">← Part 1: Overview</a>
+      <a href="#part-3">Part 3: mergeSort →</a>
+    </nav>
+
+    <details class="part-card" id="part-3">
+      <summary>Part 3: mergeSort: ordering without mutating</summary>
+      <div class="part-body">
+        <pre><code>export function mergeSort(arr, compare) {
+    if (arr.length &lt;= 1) return [...arr];
+        const mid = Math.floor(arr.length / 2);
+        const left = mergeSort(arr.slice(0, mid), compare);
+        const right = mergeSort(arr.slice(mid), compare);
+    return merge(left, right, compare);
+}
+function merge(left, right, compare) {
+    const out = [];
+        let i = 0, j = 0;
+        while (i &lt; left.length &amp;&amp;j &lt; right.length) {
+        if (compare(left[i], right[j]) &lt;= 0) out.push(left[i++]);
+            else out.push(right[j++]);
+            }
+return [...out, ...left.slice(i), ...right.slice(j)];
+        }
+export function sortEventsByDate(events) {
+return mergeSort(events, (a, b) =&gt; new Date(a.date) - new Date(b.date));
+}</code></pre>
+        <p><strong>Simple explanation:</strong> merge sort splits the list in half, sorts each half by calling itself, then merges the two sorted halves by repeatedly taking the smaller front item. A list of zero or one items is already sorted, which stops the recursion. Splitting halves each time gives O(n log n) behaviour instead of the O(n squared) of naive sorting.</p>
+        <p>Two quality properties matter more than speed here. First, it does not mutate: <code>[...arr]</code> and <code>slice</code> copy, so the caller's array is untouched. The test proves the input is unchanged and the result is a different array. Second, it is stable: <code>compare(...) &lt;= 0</code> takes from the left half on ties, so equal items keep their original order. The test proves B stays before A when their dates are equal. Stability is why the tie-breaks in Part 2 behave predictably.</p>
+        <p>JavaScript has a built-in sort, so why write this by hand? Because implementing it proves understanding of recursion, complexity, and stability, and gives a sort whose behaviour is guaranteed rather than assumed. The indentation in this file is uneven, which is cosmetic, but readable code is part of quality too.</p>
+        <div class="callout">
+          <strong>The lesson</strong>
+          A good sort is fast, stable, and non-mutating. All three properties are tested, not hoped for.
+        </div>
+      </div>
+    </details>
+
+    <nav class="part-nav" aria-label="Part navigation">
+      <a href="#part-2">← Part 2: filterEvents</a>
+      <a href="#part-4">Part 4: waitlistQueue →</a>
+    </nav>
+
+    <details class="part-card" id="part-4">
+      <summary>Part 4: waitlistQueue: a real linked-list queue</summary>
+      <div class="part-body">
+        <pre><code>class Node {
+    constructor(value) {
+        this.value = value;
+        this.next = null;
+    }
+}
+
+export class waitlistQueue {
+    #head = null;
+    #tail = null;
+    #size = 0;
+    enqueue(value) {
+        const node = new Node(value);
+        if (!this.#tail) {
+            this.#head = node;
+            this.#tail = node;
+        }
+        else {
+            this.#tail.next = node;
+            this.#tail = node;
+        }
+        this.#size++;
+    }
+    dequeue() {
+        if (!this.#head) return null;
+        const value = this.#head.value;
+        this.#head = this.#head.next;
+        if (!this.#head) this.#tail = null;
+        this.#size--;
+        return value;
+    }
+    peek() {
+        return this.#head ? this.#head.value : null;
+    }
+    get size() {
+        return this.#size
+    }
+    isEmpty() {
+        return this.#size === 0;
+    }
+}</code></pre>
+        <p><strong>Simple explanation:</strong> each person in line is a Node holding a value and a pointer to the next person. The queue remembers only the head, the tail, and the size. Those three fields are private, marked with <code>#</code>, so outside code cannot corrupt the chain. It can only enqueue, dequeue, peek, and ask the size.</p>
+        <p><code>enqueue</code> adds at the tail in constant time, because the tail pointer is always known. No scanning. <code>dequeue</code> removes from the head, also constant time, and returns null when empty instead of throwing, because an empty waitlist is normal, not an error. When the last person leaves, both head and tail reset to null, so the next enqueue starts cleanly. That reset line prevents a stale tail pointing at a departed node, a classic linked-list bug.</p>
+        <p>Why not an array with <code>shift()</code>? Because shifting an array re-indexes every remaining element, O(n) per removal. The linked list removes in O(1). Fairness plus speed: first in, first out, with no penalty as the queue grows. In <code>inventory.js</code>, each event tier gets its own queue, keyed by event and tier, and cancellation dequeues the next person in line.</p>
+        <div class="callout">
+          <strong>The lesson</strong>
+          Private state, constant-time ends, clean empty behaviour. The data structure enforces the fairness rule.
+        </div>
+      </div>
+    </details>
+
+    <nav class="part-nav" aria-label="Part navigation">
+      <a href="#part-3">← Part 3: mergeSort</a>
+      <a href="#part-5">Part 5: Benchmarks and tests →</a>
+    </nav>
+
+    <details class="part-card" id="part-5">
+      <summary>Part 5: Benchmarks, tests, proof, and limits</summary>
+      <div class="part-body">
+        <h2>Benchmark: Map against array</h2>
+        <pre><code>const map = new Map();
+const arr = [];
+for (let i = 0; i &lt; 50000; i++) {
+const b = { reference: "BK" + i };
+map.set(b.reference, b);
+arr.push(b);
+}
+const target = "BK49999";
+
+console.time("Map.get O(1)");
+map.get(target);
+console.timeEnd("Map.get O(1)");
+console.time("Array.find O(n)");
+arr.find(b =&gt; b.reference === target);
+console.timeEnd("Array.find O(n)");</code></pre>
+        <p><strong>Simple explanation:</strong> 50,000 bookings are stored both ways, then the very last one is looked up. The array must scan almost everything, O(n). The Map jumps straight to it, O(1). Choosing the worst case for the array is honest benchmarking: it shows the gap at its largest, which is the case that matters when the system grows. This is why bookings live in a Map keyed by reference.</p>
+
+        <h2>Tests as the proof</h2>
+        <p>The Build 2 tests are named by quality. Reliability: publishing a missing event throws <code>NOT_FOUND</code> with its code. Reliability again: quantities 0, 11, 1.5, and -1 all throw <code>VALIDATION</code> and leave booked seats unchanged at 0. Stability: cancelling promotes Tunde first, then Chiamaka, FIFO, once each. Speed and visibility: summaries hide drafts. Search tests prove max price hides expensive events, onlyAvailable hides sold-out events, and equal dates sort by title A to Z. Unpublish tests prove published returns to draft, draft cannot unpublish, and a missing event is <code>NOT_FOUND</code>.</p>
+        <p>Notice what the tests assert: error codes, unchanged state after refusal, promotion order, and exact result order. Not just "it did not crash". That is the difference between testing and hoping.</p>
+
+        <h2>Honest limits</h2>
+        <p>Search is substring matching only: no ranking, no typo tolerance, no stemming. Two search implementations coexist and should eventually become one. Dead validation code sits commented out in <code>eventSearch.js</code>. The benchmark is a single run, not an averaged measurement, so its exact numbers vary. None of these break the system; all of them are named so they can be fixed deliberately.</p>
+        <div class="callout">
+          <strong>The lesson</strong>
+          Quality is not a claim. It is a benchmark, a stability test, an unchanged-state assertion, and a named list of limits.
+        </div>
+      </div>
+    </details>
+
+    <nav class="part-nav" aria-label="Part navigation">
+      <a href="#part-4">← Part 4: waitlistQueue</a>
+      <a href="#part-1">Back to contents ↑</a>
+    </nav>
+
+    <nav class="pager" aria-label="Build navigation">
+      <a href="build-01.html">← Build 1</a>
+      <a href="build-03.html">Build 3 →</a>
+    </nav>
+  </article>
+</main>
+
+<footer>
+  <span>Built in the Open · A capstone learning site</span>
+  <span>Plain HTML, CSS, and JavaScript. No trackers. No frameworks.</span>
+</footer>
+</body>
+</html>

@@ -1,0 +1,228 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:[STRIPPED] base-uri 'self'; form-action 'self'">
+<meta name="referrer" content="no-referrer">
+<title>Build 7: Trust, Auth and Roles · Built in the Open</title>
+<meta name="description" content="Build 7 of the ticket system: scrypt password hashing, hand-built HS256 tokens, role guards, security headers, rate limits, and honest known limits.">
+<link rel="stylesheet" href="assets/style.css">
+<script src="assets/main.js" defer></script>
+</head>
+<body>
+<header class="topbar">
+  <a class="brand" href="index.html">Built in the Open</a>
+  <nav>
+    <a href="index.html#builds">Builds</a>
+    <a href="concepts.html">Concepts</a>
+    <a href="mistakes.html">Mistakes</a>
+    <a href="final.html">Final</a>
+  </nav>
+</header>
+
+<main class="wrap">
+  <article class="prose">
+    <p class="badge">BUILD 7 · TRUST</p>
+    <h1>Trust, Auth and Roles</h1>
+    <p class="lede">Before Build 7, the frontend sent an x-user-id header: identification by claim, anyone could be anyone. Build 7 replaced claiming with proving.</p>
+    <p>Click any part below to open it. Inside each part you will find the real code first, then a simple explanation of what every item does.</p>
+
+    <nav class="toc" aria-label="On this page">
+      <strong>On this page</strong>
+      <ol>
+        <li><a href="#part-1">Overview: claim versus proof</a></li>
+        <li><a href="#part-2">password.js: scrypt hashing</a></li>
+        <li><a href="#part-3">token.js: a hand-built JWT</a></li>
+        <li><a href="#part-4">authService and role guards</a></li>
+        <li><a href="#part-5">Headers, limits, and known limits</a></li>
+      </ol>
+    </nav>
+
+    <details class="part-card" id="part-1">
+      <summary>Part 1: Overview: claim versus proof</summary>
+      <div class="part-body">
+        <p>Authentication answers who are you, with proof. Authorization answers what may you do. Build 7 implements both, with no external libraries: Node's built-in crypto provides scrypt for passwords and HMAC-SHA256 for tokens.</p>
+        <p>Three roles exist: attendee, organizer, and staff. Attendees book and pay. Organizers create and publish events. Staff check tickets in. The frontend nav from Build 6 already adapts to role, showing My tickets, Organizer, or Check-in links, but hiding a link is decoration. The real enforcement is server-side, in Part 4.</p>
+        <p>Secrets discipline comes first in <code>docs/security-checklist.md</code>: <code>TOKEN_SECRET</code> signs login tokens, <code>TICKET_SECRET</code> signs ticket QR codes, they must differ, the server refuses to start without both, and no secret has a default value in code. Real values live only in environment variables; <code>.env</code> is gitignored and <code>.env.example</code> holds names only. A secret with a default is not a secret; it is a published password.</p>
+        <div class="callout">
+          <strong>The lesson</strong>
+          Identification is a claim. Authentication is proof. Never let a header that says who I am substitute for evidence.
+        </div>
+      </div>
+    </details>
+
+    <nav class="part-nav" aria-label="Part navigation">
+      <a href="#part-1">← Part 1 start</a>
+      <a href="#part-2">Part 2: password.js →</a>
+    </nav>
+
+    <details class="part-card" id="part-2">
+      <summary>Part 2: password.js: scrypt hashing</summary>
+      <div class="part-body">
+        <pre><code>import { randomBytes, scrypt, timingSafeEqual } from "node:crypto";
+import { promisify } from "node:util";
+
+const scryptAsync = promisify(scrypt);
+const N = 16384, r = 8, p = 1, KEYLEN = 64;
+
+export async function hashPassword(password) {
+  const salt = randomBytes(16);
+  const key = await scryptAsync(password, salt, KEYLEN, { N, r, p });
+  return ["scrypt", N, r, p, salt.toString("base64url"), key.toString("base64url")].join("$");
+}
+
+export async function verifyPassword(password, stored) {
+  try {
+    const [scheme, n, rr, pp, saltB64, keyB64] = String(stored).split("$");
+    if (scheme !== "scrypt") return false;
+    const expected = Buffer.from(keyB64, "base64url");
+    const key = await scryptAsync(password, Buffer.from(saltB64, "base64url"), expected.length,
+      { N: Number(n), r: Number(rr), p: Number(pp) });
+    return key.length === expected.length &amp;&amp; timingSafeEqual(key, expected);
+  } catch {
+    return false;
+  }
+}</code></pre>
+        <p><strong>Simple explanation:</strong> passwords are never stored. Each password gets a fresh random 16-byte salt, then scrypt, a deliberately slow and memory-hungry hash, derives a 64-byte key. The stored string records everything needed to verify later: scheme, cost parameters, salt, and key, joined with dollar signs. Two users with the same password store completely different strings, because their salts differ.</p>
+        <p>Verification re-derives the key using the stored salt and parameters, then compares with <code>timingSafeEqual</code>, which takes the same time whether the first byte or the last byte differs. A normal equality check leaks, through response timing, how many leading bytes matched. Storing the parameters alongside the hash means costs can be raised later without invalidating old passwords; verification reads the parameters from the record itself.</p>
+        <p>Any malformed stored value returns false rather than throwing. A corrupted record fails closed: nobody gets in, nobody crashes the login route.</p>
+        <div class="callout">
+          <strong>The lesson</strong>
+          Salt every password, hash slowly on purpose, compare in constant time, and fail closed.
+        </div>
+      </div>
+    </details>
+
+    <nav class="part-nav" aria-label="Part navigation">
+      <a href="#part-1">← Part 1: Overview</a>
+      <a href="#part-3">Part 3: token.js →</a>
+    </nav>
+
+    <details class="part-card" id="part-3">
+      <summary>Part 3: token.js: a hand-built JWT</summary>
+      <div class="part-body">
+        <pre><code>export function signToken(payload, { secret, expiresInSec = 60 * 60 * 24, now = Date.now() } = {}) {
+  const iat = Math.floor(now / 1000);
+  const header = b64({ alg: "HS256", typ: "JWT" });
+  const body = b64({ ...payload, iat, exp: iat + expiresInSec });
+  return header + "." + body + "." + sign(header + "." + body, requireSecret(secret));
+}
+
+export function verifyToken(token, { secret, now = Date.now() } = {}) {
+  try {
+    const [header, body, signature] = String(token).split(".");
+    if (!header || !body || !signature) throw unauthenticated();
+    const head = JSON.parse(Buffer.from(header, "base64url").toString("utf8"));
+    if (head.alg !== "HS256") throw unauthenticated();
+    const expected = Buffer.from(sign(header + "." + body, requireSecret(secret)));
+    const actual = Buffer.from(signature);
+    if (actual.length !== expected.length || !timingSafeEqual(actual, expected)) throw unauthenticated();
+    const payload = JSON.parse(Buffer.from(body, "base64url").toString("utf8"));
+    if (!payload.exp || payload.exp &lt;= Math.floor(now / 1000)) throw unauthenticated();
+    return payload;
+  } catch (err) {
+    if (err instanceof AppError) throw err;
+    throw unauthenticated();
+  }
+}</code></pre>
+        <p><strong>Simple explanation:</strong> a JWT is three base64url parts joined by dots: header, payload, signature. The payload carries the user id as <code>sub</code>, email, role, issued-at, and expiry 24 hours later. It is readable by anyone; base64 is encoding, not encryption. The signature is HMAC-SHA256 over the first two parts using <code>TOKEN_SECRET</code>. Change one character of the payload, say attendee to staff, and the signature no longer matches.</p>
+        <p>Verification checks, in order: three parts exist, the algorithm is exactly HS256, the signature matches in constant time, and the token has not expired. Pinning the algorithm matters: the classic JWT attack declares alg none and hopes the server skips signature checking. Here any algorithm other than HS256 is rejected before the signature is even computed. Every failure throws the same 401 <code>UNAUTHENTICATED</code> with the same message, so an attacker learns nothing about which check failed.</p>
+        <p>Building this by hand, instead of importing a library, was a learning choice with a real cost: hand-rolled auth is where subtle bugs live. The mitigations are the pinned algorithm, constant-time comparison, mandatory expiry, and tests in <code>test/auth-libs.test.js</code>.</p>
+        <div class="callout">
+          <strong>The lesson</strong>
+          A token is a signed claim, not a secret. Trust the signature and the expiry, never the contents alone.
+        </div>
+      </div>
+    </details>
+
+    <nav class="part-nav" aria-label="Part navigation">
+      <a href="#part-2">← Part 2: password.js</a>
+      <a href="#part-4">Part 4: authService and guards →</a>
+    </nav>
+
+    <details class="part-card" id="part-4">
+      <summary>Part 4: authService and role guards</summary>
+      <div class="part-body">
+        <pre><code>const publicUser = (u) =&gt; ({ id: u.id, email: u.email, role: u.role, createdAt: u.createdAt });
+const issueToken = (u) =&gt; signToken({ sub: u.id, email: u.email, role: u.role });
+
+async register(input = {}) {
+  const email = typeof input.email === "string" ? input.email.trim().toLowerCase() : "";
+  const password = input.password;
+  const role = input.role ?? "attendee";
+  if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) throw validation("A valid email is required");
+  if (typeof password !== "string" || password.length &lt; 8) throw validation("Password must be at least 8 characters");
+  if (!["attendee", "organizer", "staff"].includes(role)) throw validation("Role must be attendee, organizer or staff");
+  if (await repo.getUserByEmail(email)) throw conflict("EMAIL_TAKEN", "Email is already registered");
+  const user = { id: newId(), email, passwordHash: await hashPassword(password), role, createdAt: new Date().toISOString() };
+  await repo.insertUser(user);
+  return { user: publicUser(user), token: issueToken(user) };
+}
+
+async login(input = {}) {
+  const email = typeof input.email === "string" ? input.email.trim().toLowerCase() : "";
+  const password = typeof input.password === "string" ? input.password : "";
+  const user = email ? await repo.getUserByEmail(email) : null;
+  if (!user || !(await verifyPassword(password, user.passwordHash))) {
+    throw new AppError(401, "INVALID_CREDENTIALS", "Invalid email or password");
+  }
+  return { user: publicUser(user), token: issueToken(user) };
+}</code></pre>
+        <p><strong>Simple explanation:</strong> registration normalizes email to trimmed lowercase, so Ada@Example.com and ada@example.com are one account, validates email shape, password length, and role, rejects duplicate emails with 409 <code>EMAIL_TAKEN</code>, stores only the scrypt hash, and returns a token. <code>publicUser</code> is the only user shape that ever leaves the service; the password hash cannot leak through a response because it is never copied into one.</p>
+        <p>Login gives one error for both unknown email and wrong password: 401 <code>INVALID_CREDENTIALS</code>, "Invalid email or password". Distinguishing them would let anyone probe which emails are registered.</p>
+        <pre><code>const organizerId = (req) =&gt; { const u = authUser(req); if (u.role !== "organizer") throw new AppError(403, "FORBIDDEN", "Organizer role is required"); return u.sub; };
+const staffId = (req) =&gt; { const u = authUser(req); if (u.role !== "staff") throw new AppError(403, "FORBIDDEN", "Staff role is required"); return u.sub; };</code></pre>
+        <p>Authorization lives in two guard functions in the HTTP layer. Routes that create events call <code>organizerId</code>; check-in calls <code>staffId</code>. Wrong role means 403 <code>FORBIDDEN</code>, tested in <code>test/authz.test.js</code>, including the checklist case: an attendee attempting check-in gets FORBIDDEN. Ownership guards go further: another user's booking returns NOT_FOUND, not FORBIDDEN, so its existence is not confirmed.</p>
+        <div class="callout">
+          <strong>The lesson</strong>
+          401 means prove who you are. 403 means we know, and no. 404 sometimes means we will not even confirm it exists.
+        </div>
+      </div>
+    </details>
+
+    <nav class="part-nav" aria-label="Part navigation">
+      <a href="#part-3">← Part 3: token.js</a>
+      <a href="#part-5">Part 5: Headers and limits →</a>
+    </nav>
+
+    <details class="part-card" id="part-5">
+      <summary>Part 5: Headers, limits, and known limits</summary>
+      <div class="part-body">
+        <pre><code>export function applySecurityHeaders(res) {
+  res.setHeader("Content-Security-Policy",
+    "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; object-src 'none'; base-uri 'self'; frame-ancestors 'none'; form-action 'self'");
+  res.setHeader("X-Content-Type-Options", "nosniff");
+  res.setHeader("Referrer-Policy", "no-referrer");
+  res.setHeader("X-Frame-Options", "DENY");
+}</code></pre>
+        <p><strong>Simple explanation:</strong> every response carries these headers. The Content-Security-Policy allows scripts and styles only from the same origin, no inline scripts, no objects, no framing by other sites. That blunts cross-site scripting and clickjacking even if some other bug slips through, and it pairs with the textContent discipline from Build 6. This learning site sends the same policy in a meta tag; the app sends it as a real header.</p>
+        <p>Rate limits per IP: login 20 per minute, check-in 60 per minute, then 429 <code>RATE_LIMITED</code>. Login limiting slows password guessing; check-in limiting slows ticket-code probing. Static file serving rejects paths escaping <code>public/</code>, closing directory traversal.</p>
+
+        <h2>Honest limits</h2>
+        <p>The checklist states them plainly. Rate limiting is in-memory per process and keyed by IP only, so it resets on restart and shared IPs share a budget. Anyone can self-register as staff; a real deployment would provision staff accounts instead. The token lives in localStorage, readable by any script on the page, which is why the CSP and no-innerHTML rules carry real weight. There is no password reset flow, no email verification, and tokens cannot be revoked before their 24-hour expiry.</p>
+        <div class="callout">
+          <strong>The lesson</strong>
+          Security is layers, each assuming the others might fail, plus a written list of what you know is still weak.
+        </div>
+      </div>
+    </details>
+
+    <nav class="part-nav" aria-label="Part navigation">
+      <a href="#part-4">← Part 4: authService and guards</a>
+      <a href="#part-1">Back to contents ↑</a>
+    </nav>
+
+    <nav class="pager" aria-label="Build navigation">
+      <a href="build-06.html">← Build 6</a>
+      <a href="build-08.html">Build 8 →</a>
+    </nav>
+  </article>
+</main>
+
+<footer>
+  <span>Built in the Open · A capstone learning site</span>
+  <span>Plain HTML, CSS, and JavaScript. No trackers. No frameworks.</span>
+</footer>
+</body>
+</html>

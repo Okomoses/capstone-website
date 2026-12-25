@@ -229,3 +229,147 @@ footer {
     transition: none;
   }
 }
+
+.prose {
+  max-width: 72ch;
+}
+
+.prose p {
+  margin: 0.9em 0;
+}
+
+pre {
+  background: var(--code-bg);
+  color: var(--code-ink);
+  border-radius: var(--radius);
+  padding: 1.1rem 1.3rem;
+  overflow-x: auto;
+  font-size: 0.92rem;
+  line-height: 1.55;
+}
+
+code {
+  font-family: Consolas, "Courier New", monospace;
+}
+
+p code, li code {
+  background: var(--accent-soft);
+  padding: 0.08rem 0.35rem;
+  border-radius: 6px;
+  font-size: 0.9em;
+}
+
+.callout {
+  border-left: 4px solid var(--gold);
+  background: #FBF4DF;
+  padding: 1rem 1.3rem;
+  border-radius: 0 var(--radius) var(--radius) 0;
+  margin: 1.6rem 0;
+}
+
+.callout strong {
+  display: block;
+  margin-bottom: 0.3rem;
+}
+
+.pager {
+  display: flex;
+  justify-content: space-between;
+  gap: 1rem;
+  margin-top: 3.5rem;
+  border-top: 1px solid var(--line);
+  padding-top: 1.4rem;
+  flex-wrap: wrap;
+}
+
+.toc {
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  padding: 1.1rem 1.4rem;
+  margin: 2rem 0;
+  background: #fff;
+}
+
+.toc strong {
+  display: block;
+  margin-bottom: 0.5rem;
+}
+
+.toc ol {
+  margin: 0;
+  padding-left: 1.2rem;
+}
+
+.toc li {
+  margin: 0.3rem 0;
+}
+
+.part-nav {
+  display: flex;
+  justify-content: space-between;
+  gap: 1rem;
+  flex-wrap: wrap;
+  border-top: 1px dashed var(--line);
+  border-bottom: 1px dashed var(--line);
+  padding: 0.8rem 0;
+  margin: 2.5rem 0;
+  font-size: 0.95rem;
+}
+
+html {
+  scroll-behavior: smooth;
+}
+
+.part-card {
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: #fff;
+  margin: 1rem 0;
+  overflow: hidden;
+}
+
+.part-card summary {
+  cursor: pointer;
+  list-style: none;
+  padding: 1rem 1.2rem;
+  font-weight: 700;
+  font-size: 1.05rem;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 1rem;
+}
+
+.part-card summary::-webkit-details-marker {
+  display: none;
+}
+
+.part-card summary::after {
+  content: "Open +";
+  font-size: 0.85rem;
+  font-weight: 600;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  padding: 0.25rem 0.7rem;
+  white-space: nowrap;
+}
+
+.part-card[open ] summary::after {
+  content: "Close −";
+}
+
+.part-card summary:hover {
+  background: #f6f6f3;
+}
+
+.part-body {
+  padding: 0 1.2rem 1.2rem;
+  border-top: 1px solid var(--line);
+}
+
+/* .part-card:not([open]) .part-body {
+  display: none;
+} */
+.part-card:not([open]) .part-body {
+  display: none !important;
+}

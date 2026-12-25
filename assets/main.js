@@ -44,3 +44,21 @@
     }
   }
 })();
+
+// Part containers stay hidden until clicked.
+// Clicking a contents or part-nav link changes the hash,
+// and only then does the matching part open.
+function openPartFromHash() {
+  const id = window.location.hash.slice(1);
+  if (!id) return;
+  const target = document.getElementById(id);
+  if (target && target.tagName === "DETAILS") {
+    document.querySelectorAll("details.part-card").forEach(function (card) {
+      card.open = card === target;
+    });
+  }
+}
+
+window.addEventListener("hashchange", openPartFromHash);
+// Deliberately NOT called on page load:
+// content must remain hidden until the reader clicks.

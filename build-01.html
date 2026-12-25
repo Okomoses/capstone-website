@@ -1,0 +1,419 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:[STRIPPED] base-uri 'self'; form-action 'self'">
+<meta name="referrer" content="no-referrer">
+<title>Build 1: The Domain Core · Built in the Open</title>
+<meta name="description" content="Build 1 of the ticket system: the JavaScript domain core. Events, tiers, bookings, waitlists, errors, and secure IDs, explained in detail.">
+<link rel="stylesheet" href="assets/style.css">
+<script src="assets/main.js" defer></script>
+</head>
+<body>
+<header class="topbar">
+  <a class="brand" href="index.html">Built in the Open</a>
+  <nav>
+    <a href="index.html#builds">Builds</a>
+    <a href="concepts.html">Concepts</a>
+    <a href="mistakes.html">Mistakes</a>
+    <a href="final.html">Final</a>
+  </nav>
+</header>
+
+<main class="wrap">
+  <article class="prose">
+    <p class="badge">BUILD 1 · DOMAIN CORE</p>
+    <h1>The Domain Core</h1>
+    <p class="lede">Before HTTP, before SQLite, before login screens: the rules of ticketing expressed as plain JavaScript functions that refuse to lie.</p>
+    <p>Click any part below to open it. Inside each part you will find the code first, then a simple explanation of what every item does.</p>
+
+    <nav class="toc" aria-label="On this page">
+      <strong>On this page</strong>
+      <ol>
+        <li><a href="#part-1">Overview, errors, and IDs</a></li>
+        <li><a href="#part-2">The store, createEvent, and addTier</a></li>
+        <li><a href="#part-3">publishEvent and book</a></li>
+        <li><a href="#part-4">Waitlist, cancellation, and the demo</a></li>
+        <li><a href="#part-5">Listing, searching, proof, and limits</a></li>
+      </ol>
+    </nav>
+
+    <details class="part-card" id="part-1" >
+      <summary>Part 1: Overview, errors, and IDs</summary>
+      <div class="part-body">
+        <p>Build 1 is the domain layer of a Node.js event ticketing system. It knows what an event is, what a ticket tier is, when an event may be published, when a booking must be refused, and what happens when a seat is released to a waitlist.</p>
+        <p>It knows nothing about browsers, HTTP requests, passwords, or databases. That ignorance is deliberate. Pure rules are fast to test, hard to break accidentally, and reusable by every later layer. When Build 4 added the REST API and Build 5 added SQLite, they called these rules instead of rewriting them.</p>
+
+        <h2>The files</h2>
+        <p><code>src/domain/errors.js</code> defines one error type for every rule refusal. <code>src/domain/ids.js</code> generates secure identifiers and human-friendly booking references. <code>src/domain/inventory.js</code> holds the store and the operations: create event, add tier, publish, book, waitlist, cancel, list, and search. <code>scripts/demo.js</code> runs the whole story end to end: an event sells out, a booking is refused, two people join the waitlist, a cancellation promotes the next person.</p>
+
+        <h2>errors.js: one honest error type</h2>
+        <pre><code>export class DomainError extends Error {
+    constructor(code, message) {
+        super(message);
+        this.name = "DomainError";
+        this.code = code;
+    }
+}</code></pre>
+        <p><strong>Simple explanation:</strong> this is the one error type used whenever a rule says no. <code>extends Error</code> makes it a real JavaScript error. <code>super(message)</code> passes the human-readable message to the parent. <code>this.name</code> labels it so code can recognise it with <code>instanceof</code>. <code>this.code</code> is the stable machine-readable reason, like <code>VALIDATION</code>, <code>NOT_FOUND</code>, <code>CONFLICT</code>, or <code>SOLD_OUT</code>.</p>
+        <p>Messages are for humans and may be reworded. Codes are for programs and must stay stable. Later, the HTTP layer maps codes to status numbers without reading English sentences.</p>
+
+        <div class="callout">
+          <strong>The lesson</strong>
+          Every refusal speaks the same language: a stable code plus a clear message. Callers never guess why something failed.
+        </div>
+
+        <h2>ids.js: identity without guessing</h2>
+        <pre><code>import { randomBytes } from "node:crypto";
+export function newId() {
+    return randomBytes(8).toString("hex");
+}
+
+export function newReference() {
+    const safeChars = "ABCDEFGHJKMNPQRSTUVWXYZ23456789";
+    const bytes = randomBytes(6);
+    let code = "";
+    for(let i = 0; i &lt; 6; i++){
+        code += safeChars[bytes[i] % safeChars.length];
+    }
+return "BK-" + code;
+    }</code></pre>
+        <p><strong>Simple explanation:</strong> <code>randomBytes</code> gives secure randomness from Node's crypto module, unlike predictable <code>Math.random()</code>. <code>newId()</code> makes the internal ID: 16 hexadecimal characters. <code>newReference()</code> makes the public code people see, like <code>BK-7K2QX9</code>.</p>
+        <p>Look at <code>safeChars</code>: I, L, O, 0, and 1 are missing because humans confuse them when copying codes. Removing them is a usability decision built into the alphabet itself.</p>
+      </div>
+    </details>
+
+    <nav class="part-nav" aria-label="Part navigation">
+      <a href="#part-1">← Part 1 start</a>
+      <a href="#part-2">Part 2: Store and tiers →</a>
+    </nav>
+
+    <details class="part-card" id="part-2">
+      <summary>Part 2: The store, createEvent, and addTier</summary>
+      <div class="part-body">
+        <pre><code>export function createStore() {
+    return {
+        events: new Map(),
+        bookings: new Map(),
+        waitlist: []
+    };
+}</code></pre>
+        <p><strong>Simple explanation:</strong> the store is the whole in-memory world: all events, all bookings, and the waitlist. It is made by a function, not a global variable, so every test and every run can start with a fresh empty world.</p>
+        <p><code>events</code> and <code>bookings</code> are Maps because we look them up by ID directly. <code>waitlist</code> is an array because order is the whole point: first joined, first promoted.</p>
+
+        <div class="callout">
+          <strong>The lesson</strong>
+          Choose the structure that matches the rule. Identity lookup wants a Map. Fair queuing wants an ordered array.
+        </div>
+
+        <h2>createEvent: an event is born unpublished</h2>
+        <pre><code>export function createEvent(store, { title, startsAt }) {
+    if (!title || typeof title !== "string" || title.trim() === "") {
+        throw new DomainError("VALIDATION", "title is required");
+    }
+    const start = new Date(startsAt);
+    if (Number.isNaN(start.getTime())) {
+        throw new DomainError("VALIDATION", "startsAt must be a valid date");
+    }
+    const event = {
+        id: newId(),
+        title: title.trim(),
+        startsAt: start.toISOString(),
+        status: "draft",
+        tiers: new Map()
+    };
+    store.events.set(event.id, event);
+    return event;
+}</code></pre>
+        <p><strong>Simple explanation:</strong> the input uses named fields, <code>{ title, startsAt }</code>, so callers cannot mix up argument order. A blank title is refused. An invalid date is refused, because JavaScript quietly creates an Invalid Date instead of throwing, so the code checks explicitly. The date is stored in one canonical ISO format.</p>
+        <p>Most important: <code>status: "draft"</code>. An event is never born published. It must earn publication after tiers exist. The caller cannot ask for a published event, because the function does not accept a status at all.</p>
+
+        <h2>addTier: capacity and money</h2>
+        <pre><code>export function addTier(store, eventId, { name, priceCents, capacity }) {
+    const event = store.events.get(eventId);
+    if (!event) {
+        throw new DomainError("NOT_FOUND", "event not found");
+    }
+    if (event.status !== "draft") {
+        throw new DomainError("CONFLICT", "tiers can only be added to draft events");
+    }
+    if (!name || name.trim() === "") {
+        throw new DomainError("VALIDATION", "tier name is required");
+    }
+    if (!Number.isInteger(priceCents) || priceCents &lt; 0) {
+        throw new DomainError("VALIDATION", "priceCents must be a non-negative integer");
+    }
+    if (!Number.isInteger(capacity) || capacity &lt;= 0) {
+        throw new DomainError("VALIDATION", "capacity must be a positive integer");
+    }
+    const tier = {
+        id: newId(),
+        name: name.trim(),
+        priceCents,
+        capacity,
+        sold: 0
+    };
+    event.tiers.set(tier.id, tier);
+    return tier;
+}</code></pre>
+        <p><strong>Simple explanation:</strong> checks run in order: does the event exist, is it still a draft, then are the inputs valid. Once published, tiers are frozen, so nobody changes prices or capacity after people have paid.</p>
+        <p><code>priceCents</code> stores money as whole cents, never decimals, because decimal arithmetic is approximate and money must be exact. Zero price is allowed for free tickets. Zero capacity is refused. Remaining seats are always <code>capacity - sold</code>, derived from facts instead of stored separately where they could drift.</p>
+
+        <div class="callout">
+          <strong>The lesson</strong>
+          Validate in order: existence, state, then input. Store money as integers. Derive remaining seats.
+        </div>
+      </div>
+    </details>
+
+    <nav class="part-nav" aria-label="Part navigation">
+      <a href="#part-1">← Part 1: Errors and IDs</a>
+      <a href="#part-3">Part 3: Publish and book →</a>
+    </nav>
+
+    <details class="part-card" id="part-3">
+      <summary>Part 3: publishEvent and book</summary>
+      <div class="part-body">
+        <pre><code>export function publishEvent(store, eventId) {
+    const event = store.events.get(eventId);
+    if (!event) {
+        throw new DomainError("NOT_FOUND", "event not found");
+    }
+    if (event.status === "published") {
+        throw new DomainError("CONFLICT", "event is already published");
+    }
+    if (event.tiers.size === 0) {
+        throw new DomainError("CONFLICT", "event needs at least one tier before publishing");
+    }
+    event.status = "published";
+    return event;
+}</code></pre>
+        <p><strong>Simple explanation:</strong> publishing is guarded. Unknown event: refused. Already published: refused loudly instead of pretending. No tiers: refused, because an event with nothing to sell must not go public. Only then does one line flip the status to published.</p>
+
+        <div class="callout">
+          <strong>The lesson</strong>
+          Guard the transition, then make the change in one line. Half-published is not a state that exists.
+        </div>
+
+        <h2>book: the oversell rule</h2>
+        <pre><code>export function book(store, eventId, tierId, { name, email, quantity }) {
+    const event = store.events.get(eventId);
+    if (!event) {
+        throw new DomainError("NOT_FOUND", "event not found");
+    }
+    if (event.status !== "published") {
+        throw new DomainError("CONFLICT", "event is not published");
+    }
+    const tier = event.tiers.get(tierId);
+    if (!tier) {
+        throw new DomainError("NOT_FOUND", "tier not found");
+    }
+    if (!name || name.trim() === "") {
+        throw new DomainError("VALIDATION", "name is required");
+    }
+    if (!email || !email.includes("@")) {
+        throw new DomainError("VALIDATION", "a valid email is required");
+    }
+    if (!Number.isInteger(quantity) || quantity &lt;= 0) {
+        throw new DomainError("VALIDATION", "quantity must be a positive integer");
+    }
+    if (tier.sold + quantity &gt; tier.capacity) {
+        throw new DomainError("SOLD_OUT", "not enough seats remaining");
+    }
+    tier.sold += quantity;
+    const booking = {
+        id: newId(),
+        reference: newReference(),
+        eventId,
+        tierId,
+        name: name.trim(),
+        email: email.trim().toLowerCase(),
+        quantity,
+        status: "confirmed"
+    };
+    store.bookings.set(booking.id, booking);
+    return booking;
+}</code></pre>
+        <p><strong>Simple explanation:</strong> read the guards top to bottom and you read the booking policy. Event exists, event published, tier exists, buyer details valid, quantity positive, then capacity.</p>
+        <p>The key line is <code>tier.sold + quantity &gt; tier.capacity</code>. It includes the requested quantity, so 2 seats left refuses a booking of 3. All or nothing. <code>SOLD_OUT</code> has its own code because the caller reacts differently: sold out means offer the waitlist.</p>
+        <p>Email is trimmed and lowercased before storage, so <code>Ada@Example.com</code> and <code>ada@example.com</code> are the same value forever. Every check runs before any change, so a refused booking leaves the store untouched.</p>
+
+        <div class="callout">
+          <strong>The lesson</strong>
+          Check everything, then change everything. That ordering is what makes the oversell rule trustworthy.
+        </div>
+      </div>
+    </details>
+
+    <nav class="part-nav" aria-label="Part navigation">
+      <a href="#part-2">← Part 2: Store and tiers</a>
+      <a href="#part-4">Part 4: Waitlist and cancel →</a>
+    </nav>
+
+    <details class="part-card" id="part-4">
+      <summary>Part 4: Waitlist, cancellation, and the demo</summary>
+      <div class="part-body">
+        <pre><code>export function joinWaitlist(store, eventId, tierId, { name, email, quantity }) {
+    const event = store.events.get(eventId);
+    if (!event) {
+        throw new DomainError("NOT_FOUND", "event not found");
+    }
+    if (event.status !== "published") {
+        throw new DomainError("CONFLICT", "event is not published");
+    }
+    const tier = event.tiers.get(tierId);
+    if (!tier) {
+        throw new DomainError("NOT_FOUND", "tier not found");
+    }
+    if (!name || name.trim() === "") {
+        throw new DomainError("VALIDATION", "name is required");
+    }
+    if (!email || !email.includes("@")) {
+        throw new DomainError("VALIDATION", "a valid email is required");
+    }
+    if (!Number.isInteger(quantity) || quantity &lt;= 0) {
+        throw new DomainError("VALIDATION", "quantity must be a positive integer");
+    }
+    const entry = {
+        id: newId(),
+        eventId,
+        tierId,
+        name: name.trim(),
+        email: email.trim().toLowerCase(),
+        quantity,
+        joinedAt: new Date().toISOString()
+    };
+    store.waitlist.push(entry);
+    return entry;
+}</code></pre>
+        <p><strong>Simple explanation:</strong> the guards mirror <code>book</code>, so the same mistakes give the same error codes. There is deliberately no capacity check: deciding when to offer the waitlist is the caller's job. <code>push</code> adds the entry to the back of the queue. <code>joinedAt</code> records when, because recording is cheap and reconstructing later is impossible.</p>
+
+        <h2>cancelBooking: freeing a seat fairly</h2>
+        <pre><code>export function cancelBooking(store, bookingId) {
+    const booking = store.bookings.get(bookingId);
+    if (!booking) {
+        throw new DomainError("NOT_FOUND", "booking not found");
+    }
+    if (booking.status === "cancelled") {
+        throw new DomainError("CONFLICT", "booking is already cancelled");
+    }
+    const event = store.events.get(booking.eventId);
+    const tier = event.tiers.get(booking.tierId);
+    booking.status = "cancelled";
+    tier.sold -= booking.quantity;
+
+    const index = store.waitlist.findIndex(entry =&gt;
+        entry.eventId === booking.eventId &amp;&amp;
+        entry.tierId === booking.tierId &amp;&amp;
+        entry.quantity &lt;= tier.capacity - tier.sold
+    );
+    let promoted = null;
+    if (index !== -1) {
+        const [entry] = store.waitlist.splice(index, 1);
+        promoted = book(store, entry.eventId, entry.tierId, entry);
+    }
+    return { booking, promoted };
+}</code></pre>
+        <p><strong>Simple explanation:</strong> cancelling twice is refused, which prevents inventing seats by subtracting twice. The booking is marked cancelled, not deleted, so history remains as evidence. Seats are returned, then the waitlist is scanned from the front for the first entry that fits.</p>
+        <p>If the first person wants 4 seats and only 2 freed up, they are skipped for now and a later entry wanting 2 is promoted. That is a visible trade-off: keep the event full versus strict queue order. Promotion calls <code>book()</code> itself, so it can never oversell. One door for every seat.</p>
+
+        <div class="callout">
+          <strong>The lesson</strong>
+          Cancel by marking, not deleting. Promote by reusing <code>book</code>, not by copying its rules.
+        </div>
+
+        <h2>demo.js: the story as proof</h2>
+        <pre><code>import { createStore, createEvent, addTier, publishEvent, book, joinWaitlist, cancelBooking } from "../src/domain/inventory.js";
+import { DomainError } from "../src/domain/errors.js";
+
+const store = createStore();
+const event = createEvent(store, { title: "Launch Night", startsAt: "2026-09-01T19:00:00Z" });
+const tier = addTier(store, event.id, { name: "General", priceCents: 1500, capacity: 2 });
+publishEvent(store, event.id);
+
+const ada = book(store, event.id, tier.id, { name: "Ada", email: "ada@example.com", quantity: 2 });
+console.log("Booked:", ada.reference);
+
+try {
+    book(store, event.id, tier.id, { name: "Ben", email: "ben@example.com", quantity: 1 });
+} catch (err) {
+    if (err instanceof DomainError) {
+        console.log("Refused:", err.code, "-", err.message);
+    } else {
+        throw err;
+    }
+}
+
+joinWaitlist(store, event.id, tier.id, { name: "Ben", email: "ben@example.com", quantity: 1 });
+joinWaitlist(store, event.id, tier.id, { name: "Cleo", email: "cleo@example.com", quantity: 1 });
+
+const { promoted } = cancelBooking(store, ada.id);
+console.log("Promoted:", promoted.name, promoted.reference);</code></pre>
+        <p><strong>Simple explanation:</strong> capacity 2, Ada books both seats, Ben is refused with <code>SOLD_OUT</code>, Ben and Cleo queue, Ada cancels, Ben is promoted. Every major rule fires in one run. The <code>try/catch</code> handles the expected DomainError and rethrows anything else, so real bugs are never hidden.</p>
+      </div>
+    </details>
+
+    <nav class="part-nav" aria-label="Part navigation">
+      <a href="#part-3">← Part 3: Publish and book</a>
+      <a href="#part-5">Part 5: List, search, proof →</a>
+    </nav>
+
+    <details class="part-card" id="part-5">
+      <summary>Part 5: Listing, searching, proof, and limits</summary>
+      <div class="part-body">
+        <pre><code>export function listEvents(store) {
+    return [...store.events.values()]
+        .filter(event =&gt; event.status === "published")
+        .sort((a, b) =&gt; a.startsAt.localeCompare(b.startsAt));
+}
+
+export function searchEvents(store, query) {
+    const q = (query || "").trim().toLowerCase();
+    if (q === "") {
+        return listEvents(store);
+    }
+    return listEvents(store).filter(event =&gt;
+        event.title.toLowerCase().includes(q)
+    );
+}</code></pre>
+        <p><strong>Simple explanation:</strong> these functions only read. <code>listEvents</code> shows published events only; drafts stay invisible. Spread syntax copies Map values into a new array, so sorting never mutates the store. ISO date strings sort correctly as plain text, which is the payoff of the canonical format from Part 2.</p>
+        <p><code>searchEvents</code> normalises the query, returns the full list for an empty search, and filters <code>listEvents</code> rather than the raw store, so search can never leak a draft.</p>
+
+        <div class="callout">
+          <strong>The lesson</strong>
+          Queries carry rules too. Published-only visibility lives in one function, and search builds on it.
+        </div>
+
+        <h2>What Build 1 proves</h2>
+        <p>Explicit state: events born draft, published only when ready, tiers frozen after publication, bookings confirmed then cancelled, never deleted. Validation with stable error codes. Money as integer cents. Secure IDs and human-friendly references. A capacity rule that refuses overselling, a fair waitlist, and promotion through the same booking door.</p>
+        <p>All in plain functions over an explicit store. That purity is why Build 2 could test the rules directly, Build 4 could expose them over REST, and Build 5 could move them into SQLite while keeping the same promises.</p>
+
+        <h2>Honest limits</h2>
+        <p>The store lives in memory, so restarting loses everything. No persistence, no race protection, no authentication yet. Each limit belongs to a later build: persistence and the oversell race to Build 5, identity and roles to Build 7, holds and expiry to Build 8.</p>
+
+        <div class="callout">
+          <strong>The lesson</strong>
+          Get the rules right before adding machinery. Later layers change how rules are enforced, never what the rules are.
+        </div>
+      </div>
+    </details>
+
+    <nav class="part-nav" aria-label="Part navigation">
+      <a href="#part-4">← Part 4: Waitlist and cancel</a>
+      <a href="#part-1">Back to contents ↑</a>
+    </nav>
+
+    <nav class="pager" aria-label="Build navigation">
+      <a href="index.html#builds">← All builds</a>
+      <a href="build-02.html">Build 2 →</a>
+    </nav>
+  </article>
+</main>
+
+<footer>
+  <span>Built in the Open · A capstone learning site</span>
+  <span>Plain HTML, CSS, and JavaScript. No trackers. No frameworks.</span>
+</footer>
+</body>
+</html>

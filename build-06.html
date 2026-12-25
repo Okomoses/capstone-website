@@ -1,0 +1,197 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:[STRIPPED] base-uri 'self'; form-action 'self'">
+<meta name="referrer" content="no-referrer">
+<title>Build 6: Wired to the Real API · Built in the Open</title>
+<meta name="description" content="Build 6 of the ticket system: vanilla JavaScript pages, the mock data that lied, the real fetch API client, safe DOM building, and browser verification.">
+<link rel="stylesheet" href="assets/style.css">
+<script src="assets/main.js" defer></script>
+</head>
+<body>
+<header class="topbar">
+  <a class="brand" href="index.html">Built in the Open</a>
+  <nav>
+    <a href="index.html#builds">Builds</a>
+    <a href="concepts.html">Concepts</a>
+    <a href="mistakes.html">Mistakes</a>
+    <a href="final.html">Final</a>
+  </nav>
+</header>
+
+<main class="wrap">
+  <article class="prose">
+    <p class="badge">BUILD 6 · FRONTEND</p>
+    <h1>Wired to the Real API</h1>
+    <p class="lede">The frontend looked finished. It was lying. Build 6 caught the mock data, deleted it, and wired every page to the real backend.</p>
+    <p>Click any part below to open it. Inside each part you will find the real code first, then a simple explanation of what every item does.</p>
+
+    <nav class="toc" aria-label="On this page">
+      <strong>On this page</strong>
+      <ol>
+        <li><a href="#part-1">Overview and the mock that lied</a></li>
+        <li><a href="#part-2">api.js: one fetch wrapper</a></li>
+        <li><a href="#part-3">home.js: search against real data</a></li>
+        <li><a href="#part-4">event.js and ui.js: safe DOM</a></li>
+        <li><a href="#part-5">Verification, proof, and limits</a></li>
+      </ol>
+    </nav>
+
+    <details class="part-card" id="part-1">
+      <summary>Part 1: Overview and the mock that lied</summary>
+      <div class="part-body">
+        <p>From <code>docs/ai-log.md</code>, Build 6, 2026-12-20. Wrong: the frontend looked finished but <code>public/js/api.js</code> served <code>mockData.js</code>: fake event <code>evt_1</code>, 60 seats, VIP sold out, regardless of the backend. Cause: the mock was left in place after the pages were built, and nothing failed loudly. Fix: rewired <code>api.js</code> to real fetch against <code>/api</code>, deleted <code>mockData.js</code>, verified list, city filter, book, pay, and seats decrementing in the browser. Commit <code>058a178</code>.</p>
+        <p>That incident is the most valuable lesson in this build. Mock data is scaffolding: useful while building pages before an API exists, dangerous the moment it outlives its purpose, because it makes a broken system look working. Every screen rendered. Every number was invented. The system passed the eye test and failed reality.</p>
+        <p>The frontend itself is vanilla JavaScript, no framework: pages in <code>public/</code>, one API client in <code>public/js/api.js</code>, page scripts in <code>public/js/pages/</code>, shared DOM helpers in <code>public/js/ui.js</code>. The same server that hosts the API serves these static files, so there is no cross-origin complexity.</p>
+        <div class="callout">
+          <strong>The lesson</strong>
+          The most dangerous bug is the one that makes everything look fine. Delete scaffolding the day the real thing stands.
+        </div>
+      </div>
+    </details>
+
+    <nav class="part-nav" aria-label="Part navigation">
+      <a href="#part-1">← Part 1 start</a>
+      <a href="#part-2">Part 2: api.js →</a>
+    </nav>
+
+    <details class="part-card" id="part-2">
+      <summary>Part 2: api.js: one fetch wrapper</summary>
+      <div class="part-body">
+        <pre><code>async function req(path, opts = {}) {
+  const res = await fetch(path, { ...opts, headers: { "Content-Type": "application/json", ...(getToken() ? { Authorization: "Bearer " + getToken() } : {}), ...(opts.headers || {}) } });
+  const data = await res.json().catch(() =&gt; ({}));
+  if (!res.ok) { const err = new Error(data?.error?.message || res.statusText); err.code = data?.error?.code; err.status = res.status; throw err; }
+  return data;
+}
+export function listEvents({ q = "", city = "", maxPriceCents = null, sort = "date" } = {}) {
+  const p = new URLSearchParams({ sort });
+  if (q) p.set("q", q);
+  if (city) p.set("city", city);
+  if (maxPriceCents != null) p.set("maxPriceCents", maxPriceCents);
+  return req("/api/events?" + p);
+}
+export const getEvent = (id) =&gt; req("/api/events/" + encodeURIComponent(id));
+export const createBooking = (body) =&gt; req("/api/bookings", { method: "POST", body: JSON.stringify(body) });
+export const pay = (reference, body) =&gt; req("/api/bookings/" + encodeURIComponent(reference) + "/pay", { method: "POST", body: JSON.stringify(body) });</code></pre>
+        <p><strong>Simple explanation:</strong> every API call in the whole frontend goes through one function, <code>req</code>. It sets the JSON content type, attaches the auth token when one exists, parses the response, and converts the API's error shape from Build 4 into a thrown error carrying message, code, and status. Page code then writes try and catch, and shows <code>err.message</code> to the user. One border between browser and server, one translator, the same pattern as the repository mappers in Build 5.</p>
+        <p>Each endpoint gets a named one-line export: <code>listEvents</code>, <code>getEvent</code>, <code>createBooking</code>, <code>pay</code>, and later builds add auth, waitlist, and check-in the same way. Pages import intentions, not URLs. Query parameters are built with <code>URLSearchParams</code>, and IDs in paths pass through <code>encodeURIComponent</code>, so special characters can never break or bend a URL.</p>
+        <p>At Build 6 stage, identity travelled as an <code>x-user-id</code> header from localStorage. The current file attaches a Bearer token instead, because Build 7 replaced identification with authentication. The wrapper absorbed that change in one place; page scripts never noticed.</p>
+        <div class="callout">
+          <strong>The lesson</strong>
+          One wrapper for every request means auth, errors, and encoding are solved once, correctly, everywhere.
+        </div>
+      </div>
+    </details>
+
+    <nav class="part-nav" aria-label="Part navigation">
+      <a href="#part-1">← Part 1: Overview</a>
+      <a href="#part-3">Part 3: home.js →</a>
+    </nav>
+
+    <details class="part-card" id="part-3">
+      <summary>Part 3: home.js: search against real data</summary>
+      <div class="part-body">
+        <pre><code>async function render() {
+  const data = new FormData(form);
+  const max = data.get("maxPrice");
+  const { events } = await listEvents({
+    q: data.get("q"), city: data.get("city"), sort: data.get("sort"),
+    maxPriceCents: max === "" ? null : Number(max) * 100,
+  });
+  list.replaceChildren();
+  status.textContent = events.length + " event(s) found";
+  for (const e of events) {
+    const min = Math.min(...e.tiers.map((t) =&gt; t.priceCents), Infinity);
+    list.append(el("li", {}, [
+      el("a", { href: "/event.html?id=" + encodeURIComponent(e.id), text: e.title }),
+      el("p", { text: e.city + " - " + e.venue + " - " + e.date }),
+      el("p", { text: min === Infinity ? "No tickets" : "From " + formatPrice(min) }),
+    ]));
+  }
+}
+form.addEventListener("submit", (ev) =&gt; { ev.preventDefault(); render(); });
+render();</code></pre>
+        <p><strong>Simple explanation:</strong> the filter form is read with <code>FormData</code>, the maximum price is converted from naira in the input to cents for the API, multiplying by 100, because money is integer cents everywhere inside the system and only becomes naira at display. Search text, city, and sort go to the real <code>GET /api/events</code>, which runs the Build 2 search and merge sort on the server. The page renders what returns, including the honest count of events found.</p>
+        <p>The cheapest tier price is computed per event, with <code>Infinity</code> as the starting value so an event with no tiers displays "No tickets" instead of crashing. Form submission is intercepted with <code>preventDefault</code>, so filtering updates the list without reloading the page. And <code>render()</code> runs once on load, so the first paint is already real data.</p>
+        <p>This is the screen that lied before. Under the mock, the city filter filtered invented events. After the rewire, filtering Lagos shows only events the database actually holds, which is precisely what was verified in the browser.</p>
+        <div class="callout">
+          <strong>The lesson</strong>
+          Convert units at the border, cents inside, naira outside, and never let display values leak into logic.
+        </div>
+      </div>
+    </details>
+
+    <nav class="part-nav" aria-label="Part navigation">
+      <a href="#part-2">← Part 2: api.js</a>
+      <a href="#part-4">Part 4: event.js and ui.js →</a>
+    </nav>
+
+    <details class="part-card" id="part-4">
+      <summary>Part 4: event.js and ui.js: safe DOM</summary>
+      <div class="part-body">
+        <pre><code>export function el(tag, props = {}, children = []) {
+  const node = document.createElement(tag);
+  for (const [k, v] of Object.entries(props)) {
+    if (k === "text") node.textContent = v;
+    else if (k.startsWith("on")) node.addEventListener(k.slice(2), v);
+    else if (v === true) node.setAttribute(k, "");
+    else if (v !== false &amp;&amp; v != null) node.setAttribute(k, v);
+  }
+  for (const c of [].concat(children)) if (c != null) node.append(c);
+  return node;
+}
+export function formatPrice(cents) {
+  return "\u20A6" + Math.round(cents / 100).toLocaleString("en-NG");
+}</code></pre>
+        <p><strong>Simple explanation:</strong> <code>el</code> builds DOM nodes without ever touching <code>innerHTML</code>. Text goes in through <code>textContent</code>, which the browser treats as inert characters, never as markup. An event titled with a script tag displays as literal text instead of executing. That one discipline removes the most common cross-site scripting hole in hand-built frontends. <code>formatPrice</code> turns cents into a naira string with Nigerian locale grouping.</p>
+        <p>On the event page, each tier card shows real availability from the API: seats left, or sold out. Quantity is clamped between 1 and the smaller of 10 and available seats. Booking calls the real <code>POST /api/bookings</code>, then checkout shows the real reference and total, with mock card options <code>tok_ok</code> and <code>tok_decline</code> against the mock payment gateway. Errors from the server, sold out, declined, expired hold, surface as messages, not silent failures.</p>
+        <p>Later builds extend this same page: a hold countdown from the booking expiry, and a Join waitlist button replacing Book when a tier is sold out. The structure built here absorbed both.</p>
+        <div class="callout">
+          <strong>The lesson</strong>
+          textContent for user data, always. If a string came from a database, it is text, never HTML.
+        </div>
+      </div>
+    </details>
+
+    <nav class="part-nav" aria-label="Part navigation">
+      <a href="#part-3">← Part 3: home.js</a>
+      <a href="#part-5">Part 5: Verification and limits →</a>
+    </nav>
+
+    <details class="part-card" id="part-5">
+      <summary>Part 5: Verification, proof, and limits</summary>
+      <div class="part-body">
+        <h2>How the fix was proven</h2>
+        <p>The ai-log records the verification steps: list, city filter, book, pay, and seats decrementing, all in the browser against the real backend. Seats decrementing is the decisive check. Under the mock, seat counts were constants in a file. After the rewire, booking a seat makes the next page load show one fewer, because the number now comes from SQLite through the atomic update of Build 5. Cause and effect across the whole stack, visible on screen.</p>
+        <p><code>docs/STATUS.md</code> carries the checklist item: removed <code>public/js/mockData.js</code>, ticked. Deleting the file matters more than disconnecting it. A disconnected mock can be reconnected by accident. A deleted one cannot quietly return, and version control remembers it if ever needed.</p>
+
+        <h2>Honest limits</h2>
+        <p>There are no automated frontend tests; verification was manual in the browser, which the log states plainly. The token lives in localStorage, convenient and common, but readable by any script on the page, which is why the no-innerHTML discipline and security headers in later builds matter. Rendering rebuilds lists wholesale with <code>replaceChildren</code>, fine at this scale. And payment is a mock gateway by design; no real card data ever touches the app, as the security checklist states.</p>
+        <div class="callout">
+          <strong>The lesson</strong>
+          Verify the effect, not the appearance. A seat count that decrements proves wiring that a pretty page never can.
+        </div>
+      </div>
+    </details>
+
+    <nav class="part-nav" aria-label="Part navigation">
+      <a href="#part-4">← Part 4: event.js and ui.js</a>
+      <a href="#part-1">Back to contents ↑</a>
+    </nav>
+
+    <nav class="pager" aria-label="Build navigation">
+      <a href="build-05.html">← Build 5</a>
+      <a href="build-07.html">Build 7 →</a>
+    </nav>
+  </article>
+</main>
+
+<footer>
+  <span>Built in the Open · A capstone learning site</span>
+  <span>Plain HTML, CSS, and JavaScript. No trackers. No frameworks.</span>
+</footer>
+</body>
+</html>

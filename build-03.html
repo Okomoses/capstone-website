@@ -1,0 +1,205 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:[STRIPPED] base-uri 'self'; form-action 'self'">
+<meta name="referrer" content="no-referrer">
+<title>Build 3: The Booking State Machine · Built in the Open</title>
+<meta name="description" content="Build 3 of the ticket system: the booking lifecycle state machine, legal transitions, final states, and the refund policy with tested boundaries.">
+<link rel="stylesheet" href="assets/style.css">
+<script src="assets/main.js" defer></script>
+</head>
+<body>
+<header class="topbar">
+  <a class="brand" href="index.html">Built in the Open</a>
+  <nav>
+    <a href="index.html#builds">Builds</a>
+    <a href="concepts.html">Concepts</a>
+    <a href="mistakes.html">Mistakes</a>
+    <a href="final.html">Final</a>
+  </nav>
+</header>
+
+<main class="wrap">
+  <article class="prose">
+    <p class="badge">BUILD 3 · RULES</p>
+    <h1>The Booking State Machine</h1>
+    <p class="lede">A booking has a life: pending, paid, then checked in, refunded, or cancelled. Build 3 writes that life as law, and refuses every other move.</p>
+    <p>Click any part below to open it. Inside each part you will find the real code first, then a simple explanation of what every item does.</p>
+
+    <nav class="toc" aria-label="On this page">
+      <strong>On this page</strong>
+      <ol>
+        <li><a href="#part-1">Overview and the lifecycle</a></li>
+        <li><a href="#part-2">TRANSITIONS: the law in one object</a></li>
+        <li><a href="#part-3">canTransition and assertTransition</a></li>
+        <li><a href="#part-4">calculateRefund: money back, by time</a></li>
+        <li><a href="#part-5">Tests, proof, and limits</a></li>
+      </ol>
+    </nav>
+
+    <details class="part-card" id="part-1">
+      <summary>Part 1: Overview and the lifecycle</summary>
+      <div class="part-body">
+        <p>Every booking starts as <code>pending</code>. From pending it may become <code>paid</code> or <code>cancelled</code>. From paid it may become <code>checked_in</code>, <code>refunded</code>, or <code>cancelled</code>. Cancelled, refunded, and checked_in are final: nothing leaves them.</p>
+        <p>That is five states and exactly five legal moves, out of twenty-five possible pairs. The other twenty are bugs waiting to happen: checking in without paying, paying twice, refunding a cancelled booking, resurrecting a refunded one. Build 3 makes all twenty impossible in one place.</p>
+        <p>Two files carry the build. <code>src/domain/bookingStateMachine.js</code> holds the states, the transition table, and two guard functions. <code>src/domain/refundPolicy.js</code> decides how much money comes back based on how much time remains before the event. Tests: <code>test/build-3-state-machine.test.js</code> and <code>test/refund-policy.test.js</code>.</p>
+        <div class="callout">
+          <strong>The lesson</strong>
+          A state machine turns "that should never happen" into "that cannot happen", enforced by code, not by care.
+        </div>
+      </div>
+    </details>
+
+    <nav class="part-nav" aria-label="Part navigation">
+      <a href="#part-1">← Part 1 start</a>
+      <a href="#part-2">Part 2: TRANSITIONS →</a>
+    </nav>
+
+    <details class="part-card" id="part-2">
+      <summary>Part 2: TRANSITIONS: the law in one object</summary>
+      <div class="part-body">
+        <pre><code>import { DomainError } from "./errors.js";
+
+export const BOOKING_STATES = ["pending", "paid", "cancelled", "refunded", "checked_in"];
+const TRANSITIONS = {
+    pending: ["paid", "cancelled"],
+    paid: ["checked_in", "refunded", "cancelled"],
+    cancelled: [],
+    refunded: [],
+    checked_in: [],
+}</code></pre>
+        <p><strong>Simple explanation:</strong> <code>BOOKING_STATES</code> names every state a booking may be in. <code>TRANSITIONS</code> is the law as a lookup table: each state lists where it may go next. Read it aloud and you read the whole lifecycle policy.</p>
+        <p>The empty arrays are the most important lines. <code>cancelled: []</code> means a cancelled booking goes nowhere, ever. To attend after cancelling, you book again. Final states having no outgoing moves is what protects money and trust: no double refunds, no check-in after refund.</p>
+        <p>Notice what is absent. There is no <code>pending</code> to <code>checked_in</code>, so nobody enters without paying. No <code>paid</code> to <code>pending</code>, so payment cannot silently unwind. No self-transitions like <code>paid</code> to <code>paid</code>, so paying twice is refused instead of ignored.</p>
+        <p>The table is not exported. Outside code cannot edit the law or even read it directly; it must ask the guard functions in Part 3. One source of truth, privately held.</p>
+        <div class="callout">
+          <strong>The lesson</strong>
+          Write the law as data. A table can be read, reviewed, and tested completely. Scattered if-statements cannot.
+        </div>
+      </div>
+    </details>
+
+    <nav class="part-nav" aria-label="Part navigation">
+      <a href="#part-1">← Part 1: Overview</a>
+      <a href="#part-3">Part 3: The guards →</a>
+    </nav>
+
+    <details class="part-card" id="part-3">
+      <summary>Part 3: canTransition and assertTransition</summary>
+      <div class="part-body">
+        <pre><code>export function canTransition(from, to) {
+    if (!TRANSITIONS[from]) return false;
+    return TRANSITIONS[from].includes(to);
+}
+
+export function assertTransition(from, to) {
+    if (!canTransition(from, to)) {
+throw new DomainError("INVALID_TRANSITION", `Cannot move booking from ${from} to ${to}`);
+    }
+}</code></pre>
+        <p><strong>Simple explanation:</strong> two guards, two styles. <code>canTransition</code> answers a yes-or-no question and never throws. Unknown starting state? False. It is for asking, for example when deciding whether to show a Pay button.</p>
+        <p><code>assertTransition</code> is for acting. It reuses <code>canTransition</code> instead of repeating the logic, and if the move is illegal it throws <code>DomainError</code> with code <code>INVALID_TRANSITION</code> and a message naming both states. Services call this before changing a booking status, so an illegal move stops the operation before anything mutates.</p>
+        <p>Ask versus assert is a pattern worth keeping. Asking is safe and silent. Asserting is loud and protective. Offering both means callers never need to catch an exception just to check, and never need to remember to check before acting.</p>
+        <div class="callout">
+          <strong>The lesson</strong>
+          One rule, two doors: a quiet question and a loud guard, both reading the same table.
+        </div>
+      </div>
+    </details>
+
+    <nav class="part-nav" aria-label="Part navigation">
+      <a href="#part-2">← Part 2: TRANSITIONS</a>
+      <a href="#part-4">Part 4: calculateRefund →</a>
+    </nav>
+
+    <details class="part-card" id="part-4">
+      <summary>Part 4: calculateRefund: money back, by time</summary>
+      <div class="part-body">
+        <pre><code>import { AppError } from "../lib/errors.js";
+const DAY = 24 * 60 * 60 * 1000;
+export function calculateRefund({ amountCents, startsAt, now }) {
+  const start = new Date(startsAt).getTime();
+  const at = new Date(now).getTime();
+  if (!Number.isInteger(amountCents) || amountCents &lt; 0) throw new AppError(400, "VALIDATION", "amountCents must be a non-negative integer");
+  if (Number.isNaN(start) || Number.isNaN(at)) throw new AppError(400, "VALIDATION", "startsAt and now must be valid dates");
+  if (at &gt;= start) throw new AppError(409, "EVENT_STARTED", "Event has already started");
+  const msLeft = start - at;
+  const percent = msLeft &gt;= 7 * DAY ? 100 : msLeft &gt;= 2 * DAY ? 50 : 0;
+  return { percent, refundCents: Math.floor(amountCents * percent / 100) };
+}</code></pre>
+        <p><strong>Simple explanation:</strong> the refund policy is three bands. Seven or more days before the event: 100 percent back. Two or more days: 50 percent. Less than two days: nothing. Once the event has started, the function refuses entirely with <code>EVENT_STARTED</code>.</p>
+        <p><code>now</code> is passed in, not read from the clock inside. That makes the function pure and testable: tests can stand at any moment in time without waiting or mocking. Same inputs, same answer, always.</p>
+        <p>Money stays in integer cents, as Build 1 decided. <code>Math.floor</code> rounds the refund down, so 50 percent of 1001 cents is 500, never 500.5. The system never invents a fraction of a cent, and the rounding direction favours consistency over generosity. It is a visible policy choice in one word.</p>
+        <p>Note the error type: <code>AppError</code> with an HTTP status, 400 or 409, from <code>src/lib/errors.js</code>, while the state machine throws <code>DomainError</code> from the domain. Two error families coexist in the project. That is a real inconsistency worth naming: the refund policy lives in the domain folder but speaks the app layer's language.</p>
+        <div class="callout">
+          <strong>The lesson</strong>
+          Pass time in, keep money integral, round deliberately, and name your inconsistencies before a marker finds them.
+        </div>
+      </div>
+    </details>
+
+    <nav class="part-nav" aria-label="Part navigation">
+      <a href="#part-3">← Part 3: The guards</a>
+      <a href="#part-5">Part 5: Tests and proof →</a>
+    </nav>
+
+    <details class="part-card" id="part-5">
+      <summary>Part 5: Tests, proof, and limits</summary>
+      <div class="part-body">
+        <h2>Every move, tested</h2>
+        <pre><code>const ALLOWED = [
+["pending", "paid"],
+["pending", "cancelled"],
+["paid", "checked_in"],
+["paid", "refunded"],
+["paid", "cancelled"],
+];
+
+test("state machine: every other move is illegal", () =&gt; {
+    for (const from of STATES) {
+    for (const to of STATES) {
+const isAllowed = ALLOWED.some(([a, b]) =&gt; a === from &amp;&amp; b === to);
+    if (isAllowed) continue;
+        assert.equal(canTransition(from, to), false, `${from} -&gt; ${to}`);
+    assert.throws(
+        () =&gt; assertTransition(from, to),
+        (e) =&gt; e.code === "INVALID_TRANSITION"
+        );
+      }
+    }
+});</code></pre>
+        <p><strong>Simple explanation:</strong> the test does not sample a few moves. It enumerates all twenty-five pairs. The five allowed moves must pass both guards. The other twenty must fail both: <code>canTransition</code> returns false and <code>assertTransition</code> throws with the right code. A third test confirms final states have no outgoing moves at all.</p>
+        <p>Exhaustive testing is possible because the law is a small table. That is the payoff of writing rules as data in Part 2. When the table is complete, the proof can be complete.</p>
+
+        <h2>Refund boundaries</h2>
+        <p>The refund tests stand exactly on the edges: 7 days gives 100 percent, 6 days 23 hours gives 50, 2 days gives 50, 1 day 23 hours gives 0. Boundary values are where policies break, so that is where the tests live. They also prove 50 percent of 1001 cents floors to 500, and that a started event throws <code>EVENT_STARTED</code>, including exactly at start time.</p>
+
+        <h2>Honest limits</h2>
+        <p>The state machine guards transitions but does not itself change booking status; services must remember to call it, which later builds enforce. Refund bands are fixed in code, not configurable per event. Two error families, <code>DomainError</code> and <code>AppError</code>, coexist. And expiry, a pending booking timing out, is not a state here; it arrives with holds in Build 8.</p>
+        <div class="callout">
+          <strong>The lesson</strong>
+          Five legal moves, twenty refused, all twenty-five tested. Completeness is the strongest evidence a small rule can offer.
+        </div>
+      </div>
+    </details>
+
+    <nav class="part-nav" aria-label="Part navigation">
+      <a href="#part-4">← Part 4: calculateRefund</a>
+      <a href="#part-1">Back to contents ↑</a>
+    </nav>
+
+    <nav class="pager" aria-label="Build navigation">
+      <a href="build-02.html">← Build 2</a>
+      <a href="build-04.html">Build 4 →</a>
+    </nav>
+  </article>
+</main>
+
+<footer>
+  <span>Built in the Open · A capstone learning site</span>
+  <span>Plain HTML, CSS, and JavaScript. No trackers. No frameworks.</span>
+</footer>
+</body>
+</html>

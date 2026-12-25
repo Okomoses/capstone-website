@@ -1,0 +1,144 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:[STRIPPED] base-uri 'self'; form-action 'self'">
+<meta name="referrer" content="no-referrer">
+<title>Mistakes · Built in the Open</title>
+<meta name="description" content="The real mistakes made building the ticket system: the oversell race, the lying mock, claim-based identity, unpersisted fields, and what each one taught.">
+<link rel="stylesheet" href="assets/style.css">
+<script src="assets/main.js" defer></script>
+</head>
+<body>
+<header class="topbar">
+  <a class="brand" href="index.html">Built in the Open</a>
+  <nav>
+    <a href="index.html#builds">Builds</a>
+    <a href="concepts.html">Concepts</a>
+    <a href="mistakes.html">Mistakes</a>
+    <a href="final.html">Final</a>
+  </nav>
+</header>
+
+<main class="wrap">
+  <article class="prose">
+    <p class="badge">MISTAKES</p>
+    <h1>Mistakes, Kept on the Record</h1>
+    <p class="lede">Every incident below really happened, was written into the project ai-log, and changed how the system was built afterward.</p>
+    <p>Click any part below to open it. Each one follows the same shape: what went wrong, why, the fix, and the rule it left behind.</p>
+
+    <nav class="toc" aria-label="On this page">
+      <strong>On this page</strong>
+      <ol>
+        <li><a href="#part-1">50 buyers, 1 seat</a></li>
+        <li><a href="#part-2">The frontend that lied</a></li>
+        <li><a href="#part-3">Identity by claim</a></li>
+        <li><a href="#part-4">Fields that vanished</a></li>
+        <li><a href="#part-5">Known weaknesses, admitted</a></li>
+      </ol>
+    </nav>
+
+    <details class="part-card" id="part-1">
+      <summary>Part 1: 50 buyers, 1 seat</summary>
+      <div class="part-body">
+        <p><strong>What went wrong:</strong> seat reservation read availability, checked it, then wrote. Under concurrency, 50 buyers each read the same last seat as available, each passed the check, and each booked it. One seat, fifty owners.</p>
+        <p><strong>Why:</strong> check-then-act on shared state. The code was correct for one user at a time, which is exactly how it was first tested. Concurrency bugs hide from sequential tests.</p>
+        <p><strong>The fix:</strong> in <a href="build-05.html">Build 5</a>, a single atomic conditional update in SQLite: reserve only where capacity remains, then check whether a row changed. A concurrency test now fires simultaneous buyers and asserts exactly one wins. The same pattern later protected waitlist offers and ticket check-in.</p>
+        <div class="callout">
+          <strong>The rule it left</strong>
+          Never check-then-act on shared state. Merge check and act into one atomic operation.
+        </div>
+      </div>
+    </details>
+
+    <nav class="part-nav" aria-label="Part navigation">
+      <a href="#part-1">← Part 1 start</a>
+      <a href="#part-2">Part 2: The lying frontend →</a>
+    </nav>
+
+    <details class="part-card" id="part-2">
+      <summary>Part 2: The frontend that lied</summary>
+      <div class="part-body">
+        <p><strong>What went wrong:</strong> the frontend looked finished, but <code>api.js</code> still served <code>mockData.js</code>: a fake event, 60 seats, VIP sold out, regardless of the backend. Every screen rendered. Every number was invented.</p>
+        <p><strong>Why:</strong> mock data is scaffolding for building pages before an API exists. It was left in place after the real API arrived, and nothing failed loudly. The system passed the eye test and failed reality.</p>
+        <p><strong>The fix:</strong> in <a href="build-06.html">Build 6</a>, rewired to real fetch, deleted <code>mockData.js</code> entirely rather than disconnecting it, and verified effects in the browser: list, city filter, book, pay, and seats decrementing. Commit <code>058a178</code>, recorded in the ai-log dated 2026-12-20.</p>
+        <div class="callout">
+          <strong>The rule it left</strong>
+          Delete scaffolding the day the real thing stands. Verify effects, not appearances.
+        </div>
+      </div>
+    </details>
+
+    <nav class="part-nav" aria-label="Part navigation">
+      <a href="#part-1">← Part 1: Oversell</a>
+      <a href="#part-3">Part 3: Identity by claim →</a>
+    </nav>
+
+    <details class="part-card" id="part-3">
+      <summary>Part 3: Identity by claim</summary>
+      <div class="part-body">
+        <p><strong>What went wrong:</strong> before <a href="build-07.html">Build 7</a>, the frontend identified users with an <code>x-user-id</code> header taken from localStorage. Anyone could set that header to any value and become any user, including an organizer or staff member.</p>
+        <p><strong>Why:</strong> it began as a development convenience, a placeholder while the domain and API were built. Placeholders in security positions are vulnerabilities with good intentions.</p>
+        <p><strong>The fix:</strong> real authentication. Scrypt-hashed passwords, signed HS256 tokens with expiry, role guards on the server, uniform error messages. The placeholder was removed, not merely supplemented, because a back door beside a locked door is still a back door.</p>
+        <div class="callout">
+          <strong>The rule it left</strong>
+          Identification is a claim. Authentication is proof. Placeholders must have expiry dates.
+        </div>
+      </div>
+    </details>
+
+    <nav class="part-nav" aria-label="Part navigation">
+      <a href="#part-2">← Part 2: The lying frontend</a>
+      <a href="#part-4">Part 4: Vanishing fields →</a>
+    </nav>
+
+    <details class="part-card" id="part-4">
+      <summary>Part 4: Fields that vanished</summary>
+      <div class="part-body">
+        <p><strong>What went wrong:</strong> the booking service returned <code>cancelledAt</code> and <code>expiresAt</code>, but at one stage those fields were not persisted in SQLite. In memory everything looked right. After a restart or a fresh read, the values were gone.</p>
+        <p><strong>Why:</strong> the domain shape, the service shape, and the database schema evolved at different speeds, and nothing forced them to agree. A field can exist in code and responses while having no column to live in.</p>
+        <p><strong>The fix:</strong> found through the ai-log review, noted openly in <a href="build-08.html">Build 8</a>, and the schema and mappers aligned so every returned field round-trips through storage. The general defence is a test that writes, re-reads from the database, and compares, rather than trusting the object already in memory.</p>
+        <div class="callout">
+          <strong>The rule it left</strong>
+          If it is not persisted, it does not exist. Test the round trip, not the echo.
+        </div>
+      </div>
+    </details>
+
+    <nav class="part-nav" aria-label="Part navigation">
+      <a href="#part-3">← Part 3: Identity by claim</a>
+      <a href="#part-5">Part 5: Admitted weaknesses →</a>
+    </details>
+
+    <details class="part-card" id="part-5">
+      <summary>Part 5: Known weaknesses, admitted</summary>
+      <div class="part-body">
+        <p>Not every weakness is a surprise. Some are known, weighed, and written down in <code>docs/security-checklist.md</code> instead of hidden:</p>
+        <p>Anyone can self-register as staff; a real deployment would provision staff accounts. Rate limiting is in-memory per process and keyed by IP, resetting on restart. Login tokens live in localStorage, readable by any script on the page, mitigated by the content security policy and the no-innerHTML discipline. Payment is a mock gateway; no real money moves. Hold expiry is lazy, with no background sweeper. There is no password reset and no email verification.</p>
+        <p>Each item is a deliberate trade-off for a capstone scope, recorded with its mitigation or its future fix. The mistake would not be having limits. The mistake would be not knowing, or not saying.</p>
+        <div class="callout">
+          <strong>The rule it left</strong>
+          A written limits list is a sign of engineering maturity. Silence about weakness is the actual weakness.
+        </div>
+      </div>
+    </details>
+
+    <nav class="part-nav" aria-label="Part navigation">
+      <a href="#part-4">← Part 4: Vanishing fields</a>
+      <a href="#part-1">Back to contents ↑</a>
+    </nav>
+
+    <nav class="pager" aria-label="Page navigation">
+      <a href="concepts.html">← Concepts</a>
+      <a href="final.html">Final →</a>
+    </nav>
+  </article>
+</main>
+
+<footer>
+  <span>Built in the Open · A capstone learning site</span>
+  <span>Plain HTML, CSS, and JavaScript. No trackers. No frameworks.</span>
+</footer>
+</body>
+</html>

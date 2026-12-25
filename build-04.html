@@ -1,0 +1,237 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:[STRIPPED] base-uri 'self'; form-action 'self'">
+<meta name="referrer" content="no-referrer">
+<title>Build 4: The REST API · Built in the Open</title>
+<meta name="description" content="Build 4 of the ticket system: a hand-written router, thin HTTP routes, services, an in-memory repository, JSON errors, and the date field bug.">
+<link rel="stylesheet" href="assets/style.css">
+<script src="assets/main.js" defer></script>
+</head>
+<body>
+<header class="topbar">
+  <a class="brand" href="index.html">Built in the Open</a>
+  <nav>
+    <a href="index.html#builds">Builds</a>
+    <a href="concepts.html">Concepts</a>
+    <a href="mistakes.html">Mistakes</a>
+    <a href="final.html">Final</a>
+  </nav>
+</header>
+
+<main class="wrap">
+  <article class="prose">
+    <p class="badge">BUILD 4 · INTERFACE</p>
+    <h1>The REST API</h1>
+    <p class="lede">Builds 1 to 3 made rules. Build 4 lets the outside world use them: HTTP requests in, JSON out, status codes that tell the truth.</p>
+    <p>Click any part below to open it. Inside each part you will find the real code first, then a simple explanation of what every item does.</p>
+
+    <nav class="toc" aria-label="On this page">
+      <strong>On this page</strong>
+      <ol>
+        <li><a href="#part-1">Overview and the layers</a></li>
+        <li><a href="#part-2">Router: matching paths by hand</a></li>
+        <li><a href="#part-3">Thin routes in app.js</a></li>
+        <li><a href="#part-4">Errors as JSON, and the date bug</a></li>
+        <li><a href="#part-5">Repository, tests, proof, and limits</a></li>
+      </ol>
+    </nav>
+
+    <details class="part-card" id="part-1">
+      <summary>Part 1: Overview and the layers</summary>
+      <div class="part-body">
+        <p>Build 4 is a working REST API in memory. No framework: Node's built-in <code>http</code> module, a hand-written router in <code>src/http/router.js</code>, route definitions in <code>src/http/app.js</code>, business flow in <code>src/services/eventService.js</code> and <code>bookingService.js</code>, storage behind <code>src/repositories/memory.js</code>.</p>
+        <p>The architecture rule from <code>docs/architecture.md</code> governs everything: Routes call Services, Services call Domain rules and Repositories, nothing calls upwards. Routes may read the request and call one service function. Routes may not contain business rules or talk to storage directly. That discipline is why later builds could swap memory for SQLite and add auth without rewriting the API.</p>
+        <p>At Build 4 stage, identity was a simple <code>x-user-id</code> header on booking requests. Real authentication arrives in Build 7. Naming that honestly matters: a header anyone can set is identification for development, not security.</p>
+        <div class="callout">
+          <strong>The lesson</strong>
+          Thin routes, accountable services, replaceable storage. The layers are the design; the endpoints are just their surface.
+        </div>
+      </div>
+    </details>
+
+    <nav class="part-nav" aria-label="Part navigation">
+      <a href="#part-1">← Part 1 start</a>
+      <a href="#part-2">Part 2: Router →</a>
+    </nav>
+
+    <details class="part-card" id="part-2">
+      <summary>Part 2: Router: matching paths by hand</summary>
+      <div class="part-body">
+        <pre><code>export class Router {
+constructor() {
+this.routes = [];
+}
+add(method, path, handler) {
+const segments = path.split("/").filter(Boolean);
+this.routes.push({ method, path, segments, handler });
+}
+get(path, handler) { this.add("GET", path,handler); }
+post(path, handler) { this.add("POST", path, handler); }
+
+match(method, pathname) {
+const parts = pathname.split("/").filter(Boolean);
+    for (const r of this.routes) {
+    if (r.method !== method) continue;
+    if (r.segments.length !== parts.length) continue;
+const params = {};
+let ok = true;
+    for (let i = 0; i &lt; r.segments.length; i++) {
+const seg = r.segments[i];
+    if (seg.startsWith(":")) {
+    params[seg.slice(1)] = decodeURIComponent(parts[i]);
+} else if (seg !== parts[i]) {
+    ok = false;
+    break;
+}
+    }
+    if (ok) return { handler: r.handler, params };
+}
+return null;
+    }
+}</code></pre>
+        <p><strong>Simple explanation:</strong> a route is stored as method plus path segments. <code>/api/events/:id/tiers</code> becomes four segments, and the segment starting with <code>:</code> is a named parameter. Matching splits the incoming path the same way, rejects different methods and different lengths quickly, then compares segment by segment, capturing parameter values.</p>
+        <p><code>filter(Boolean)</code> removes empty strings from leading and trailing slashes, so <code>/api/events/</code> and <code>/api/events</code> match the same route. <code>decodeURIComponent</code> turns encoded characters in parameters back into real text. No match returns null, and the caller turns that into a 404.</p>
+        <p>Writing a router by hand, instead of installing Express, proves the mechanism is understood: method plus path shape plus parameters. It is small because the API is small. That is a deliberate trade-off, named openly.</p>
+        <div class="callout">
+          <strong>The lesson</strong>
+          A router is just segment comparison with named holes. Understanding it beats importing it, at this scale.
+        </div>
+      </div>
+    </details>
+
+    <nav class="part-nav" aria-label="Part navigation">
+      <a href="#part-1">← Part 1: Overview</a>
+      <a href="#part-3">Part 3: Thin routes →</a>
+    </nav>
+
+    <details class="part-card" id="part-3">
+      <summary>Part 3: Thin routes in app.js</summary>
+      <div class="part-body">
+        <pre><code>router.get("/health", async (req, res) =&gt; {
+return sendJson(res, 200, { status: "ok" });
+});
+
+router.post("/api/events", async (req, res) =&gt; {
+const event = await eventService.createEvent(req.body, organizerId(req));
+return sendJson(res, 201, event);
+});
+
+router.get("/api/events", async (req, res) =&gt; {
+const events = await eventService.searchEvents(req.query);
+return sendJson(res, 200, { events });
+});
+
+router.post("/api/bookings", async (req, res) =&gt; {
+const booking = await bookingService.createBooking(userId(req), req.body);
+return sendJson(res, 201, booking);
+});
+
+router.post("/api/bookings/:reference/pay", async (req, res) =&gt; {
+const booking = await bookingService.payBooking(userId(req), req.params.reference, req.body);
+return sendJson(res, 200, withTicket(booking));
+});</code></pre>
+        <p><strong>Simple explanation:</strong> each route does three things: read input, call one service function, send JSON with the right status. Creation returns 201. Successful actions and reads return 200. No route decides whether a booking may be paid; that law lives in the domain and services from Builds 1 and 3.</p>
+        <p>The full Build 4 surface, from <code>docs/api-examples.md</code>: health check, create event, add tier to a draft, publish and unpublish, list published events, get one event, create booking, pay with a mock token, get and list my bookings, cancel. Each endpoint maps to one use case, and the examples document the exact request and response shapes.</p>
+        <p>Services are injected into <code>createApp</code> as arguments, not imported as globals. Tests can therefore build the whole API with an in-memory repository and a mock payment gateway, on a random port, with no database and no real money. Dependency injection is what makes the route tests in Part 5 possible.</p>
+        <div class="callout">
+          <strong>The lesson</strong>
+          If a route needs an if-statement about business rules, the rule is in the wrong layer.
+        </div>
+      </div>
+    </details>
+
+    <nav class="part-nav" aria-label="Part navigation">
+      <a href="#part-2">← Part 2: Router</a>
+      <a href="#part-4">Part 4: Errors and the bug →</a>
+    </nav>
+
+    <details class="part-card" id="part-4">
+      <summary>Part 4: Errors as JSON, and the date bug</summary>
+      <div class="part-body">
+        <pre><code>export class AppError extends Error {
+constructor(status, code, message) {
+super(message);
+this.status = status;
+this.code = code;
+    }
+}
+export const validation = (message) =&gt; new AppError(400, "VALIDATION", message);
+export const notFound = (message = "Not found") =&gt; new AppError(404, "NOT_FOUND", message);
+export const forbidden = (message = "Forbidden") =&gt; new AppError(403, "FORBIDDEN", message);
+export const conflict =(code, message) =&gt; new AppError(409, code, message);</code></pre>
+        <p><strong>Simple explanation:</strong> <code>AppError</code> carries three facts: HTTP status, stable code, human message. Helper functions make the common cases one word long. Every error response has the same JSON shape, <code>{ "error": { "code": "...", "message": "..." } }</code>, so clients parse failures exactly one way. 400 means validation, 404 not found, 409 conflict such as sold out or invalid state.</p>
+
+        <h2>BUG-001: the date that was not startsAt</h2>
+        <p>From <code>docs/BUGS.md</code>, dated 2026-12-19: <code>POST /api/events</code> returned 400 when posting title, venue, and <code>startsAt</code>. Suspects listed at the time: missing city, wrong date field name, missing <code>x-user-id</code> header. The update on 2026-12-20 records the cause: wrong field name, <code>startsAt</code> instead of <code>date</code>, plus identifier typos. Fixed and verified by <code>test/api-routes.test.js</code>.</p>
+        <p>The api-examples document now states it plainly: field is <code>"date"</code>, not <code>"startsAt"</code>, and <code>"city"</code> is required. That one note is the bug turned into documentation. BUG-002 is also recorded: service files were created with plural names, renamed with <code>git mv</code> to the singular spec names, imports updated, tests 21 of 21 passing.</p>
+        <div class="callout">
+          <strong>The lesson</strong>
+          A bug log with symptom, suspects, cause, and fix is evidence of debugging method, not an admission of weakness.
+        </div>
+      </div>
+    </details>
+
+    <nav class="part-nav" aria-label="Part navigation">
+      <a href="#part-3">← Part 3: Thin routes</a>
+      <a href="#part-5">Part 5: Repository and tests →</a>
+    </nav>
+
+    <details class="part-card" id="part-5">
+      <summary>Part 5: Repository, tests, proof, and limits</summary>
+      <div class="part-body">
+        <pre><code>export function createMemoryRepository() {
+const events = new Map();
+const tiers = new Map();
+const bookingsByRef = new Map();
+return {
+async insertEvent(event) {
+    events.set(event.id, event); return event;
+    },
+async getEvent(id) { return events.get(id) ?? null;
+    },
+async reserveSeats(tierId, qty) {
+    const t = tiers.get(tierId);
+    if (!t || t.booked + qty &gt; t.capacity) return false;
+    t.booked += qty; return true;
+    },
+async getBookingByReference(reference) {
+    return bookingsByRef.get(reference) ?? null;
+    },
+    };
+}</code></pre>
+        <p><strong>Simple explanation:</strong> the repository is the only layer that knows storage is Maps. Services call <code>insertEvent</code>, <code>getEvent</code>, <code>reserveSeats</code>, and never touch a Map themselves. Methods are async even though memory is instant, so the interface already matches a real database. That foresight is why Build 5 could swap in SQLite behind the same interface.</p>
+        <p><code>reserveSeats</code> returns false instead of throwing when capacity would be exceeded, letting the service decide how to present sold out. Note the field name <code>booked</code> here; in SQLite it becomes the column <code>sold</code>, a mapping trap recorded in the Build 5 log.</p>
+
+        <h2>Proof: every route responds</h2>
+        <p><code>test/api-routes.test.js</code> boots the real app on a random port with the memory repository and walks the whole surface over HTTP: health 200, unauthenticated bookings 401, signup 201, create event 201, add tier 201, publish, unpublish, publish again, list shows one event, missing event 404, booking 201, pay becomes paid, cancel becomes cancelled. It is an end-to-end proof that router, routes, services, domain, and repository agree.</p>
+
+        <h2>Honest limits</h2>
+        <p>Memory storage loses everything on restart, which Build 5 fixes. Identity at this stage was a header, not authentication, which Build 7 fixes. The router matches linearly through its route list, fine at this scale, not at thousands of routes. Request body size is not capped in the parser shown. Each limit has a named later build or a named trade-off.</p>
+        <div class="callout">
+          <strong>The lesson</strong>
+          Build the interface so the implementation can be replaced. Memory today, SQLite tomorrow, same services.
+        </div>
+      </div>
+    </details>
+
+    <nav class="part-nav" aria-label="Part navigation">
+      <a href="#part-4">← Part 4: Errors and the bug</a>
+      <a href="#part-1">Back to contents ↑</a>
+    </nav>
+
+    <nav class="pager" aria-label="Build navigation">
+      <a href="build-03.html">← Build 3</a>
+      <a href="build-05.html">Build 5 →</a>
+    </nav>
+  </article>
+</main>
+
+<footer>
+  <span>Built in the Open · A capstone learning site</span>
+  <span>Plain HTML, CSS, and JavaScript. No trackers. No frameworks.</span>
+</footer>
+</body>
+</html>

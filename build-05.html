@@ -1,0 +1,190 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:[STRIPPED] base-uri 'self'; form-action 'self'">
+<meta name="referrer" content="no-referrer">
+<title>Build 5: SQLite and the Oversell Fix · Built in the Open</title>
+<meta name="description" content="Build 5 of the ticket system: SQLite persistence behind the same repository interface, schema constraints, and the atomic update that stopped 50 buyers taking 1 seat.">
+<link rel="stylesheet" href="assets/style.css">
+<script src="assets/main.js" defer></script>
+</head>
+<body>
+<header class="topbar">
+  <a class="brand" href="index.html">Built in the Open</a>
+  <nav>
+    <a href="index.html#builds">Builds</a>
+    <a href="concepts.html">Concepts</a>
+    <a href="mistakes.html">Mistakes</a>
+    <a href="final.html">Final</a>
+  </nav>
+</header>
+
+<main class="wrap">
+  <article class="prose">
+    <p class="badge">BUILD 5 · STORAGE</p>
+    <h1>SQLite and the Oversell Fix</h1>
+    <p class="lede">Memory forgets on restart, and checking seats before taking them lets fifty buyers win one seat. Build 5 fixes both: real persistence, and one atomic update.</p>
+    <p>Click any part below to open it. Inside each part you will find the real code first, then a simple explanation of what every item does.</p>
+
+    <nav class="toc" aria-label="On this page">
+      <strong>On this page</strong>
+      <ol>
+        <li><a href="#part-1">Overview: same interface, real storage</a></li>
+        <li><a href="#part-2">schema.sql: rules the database enforces</a></li>
+        <li><a href="#part-3">The race: check then act</a></li>
+        <li><a href="#part-4">reserveSeats: one atomic update</a></li>
+        <li><a href="#part-5">Proof, demo, and limits</a></li>
+      </ol>
+    </nav>
+
+    <details class="part-card" id="part-1">
+      <summary>Part 1: Overview: same interface, real storage</summary>
+      <div class="part-body">
+        <p>Build 4 stored everything in Maps. Restart the server and every event and booking vanished. Build 5 replaces <code>src/repositories/memory.js</code> with <code>src/repositories/sqlite.js</code>, backed by Node's built-in <code>node:sqlite</code>, opened in <code>src/db/connection.js</code> from <code>src/db/schema.sql</code>.</p>
+        <p>The important part is what did not change. Services still call <code>insertEvent</code>, <code>getTier</code>, <code>reserveSeats</code>, <code>insertBooking</code>. Routes did not change. Domain rules did not change. Because Build 4 hid storage behind a repository interface with async methods, swapping the implementation was a wiring change in <code>src/server.js</code>, not a rewrite. That is the architecture paying its first dividend.</p>
+        <p>Tests prove the swap: the same services run against the memory repository in some tests and SQLite in others, including <code>test/oversell.test.js</code> against an in-memory SQLite database.</p>
+        <div class="callout">
+          <strong>The lesson</strong>
+          Design the interface before you need to replace the implementation. Then replacement is boring, which is praise.
+        </div>
+      </div>
+    </details>
+
+    <nav class="part-nav" aria-label="Part navigation">
+      <a href="#part-1">← Part 1 start</a>
+      <a href="#part-2">Part 2: schema.sql →</a>
+    </nav>
+
+    <details class="part-card" id="part-2">
+      <summary>Part 2: schema.sql: rules the database enforces</summary>
+      <div class="part-body">
+        <pre><code>PRAGMA foreign_keys = ON;
+CREATE TABLE IF NOT EXISTS ticket_tiers (
+  id TEXT PRIMARY KEY,
+  event_id TEXT NOT NULL REFERENCES events(id),
+  name TEXT NOT NULL,
+  price_cents INTEGER NOT NULL CHECK (price_cents &gt;= 0),
+  capacity INTEGER NOT NULL CHECK (capacity &gt;= 1),
+  sold INTEGER NOT NULL DEFAULT 0 CHECK (sold &gt;= 0 AND sold &lt;= capacity),
+  UNIQUE (event_id, name)
+);
+CREATE TABLE IF NOT EXISTS bookings (
+  id TEXT PRIMARY KEY,
+  reference TEXT NOT NULL UNIQUE,
+  user_id TEXT NOT NULL REFERENCES users(id),
+  tier_id TEXT NOT NULL REFERENCES ticket_tiers(id),
+  quantity INTEGER NOT NULL CHECK (quantity &gt;= 1),
+  total_cents INTEGER NOT NULL CHECK (total_cents &gt;= 0),
+  status TEXT NOT NULL,
+  charge_id TEXT,
+  created_at TEXT NOT NULL
+);</code></pre>
+        <p><strong>Simple explanation:</strong> the schema repeats the domain rules at the storage layer, on purpose. Prices and totals cannot be negative. Capacity is at least one. Quantity is at least one. Booking references are unique. Foreign keys mean a booking cannot point at a tier that does not exist, and <code>PRAGMA foreign_keys = ON</code> actually switches that enforcement on, which SQLite leaves off by default.</p>
+        <p>The strongest line is <code>CHECK (sold &gt;= 0 AND sold &lt;= capacity)</code>. Even if application code has a bug, the database itself refuses to store an oversold tier. Defence in depth: domain rule, service check, atomic update, and schema constraint, four layers saying the same thing.</p>
+        <p>Note the naming translation. In JavaScript the field is <code>booked</code> and <code>priceCents</code>. In SQL the columns are <code>sold</code> and <code>price_cents</code>. The repository's mapper functions, such as <code>toTier</code> returning <code>booked: r.sold</code>, are the only place that translation happens. One border, one translator.</p>
+        <div class="callout">
+          <strong>The lesson</strong>
+          Constraints are rules that cannot be forgotten, because the database remembers them on every write.
+        </div>
+      </div>
+    </details>
+
+    <nav class="part-nav" aria-label="Part navigation">
+      <a href="#part-1">← Part 1: Overview</a>
+      <a href="#part-3">Part 3: The race →</a>
+    </nav>
+
+    <details class="part-card" id="part-3">
+      <summary>Part 3: The race: check then act</summary>
+      <div class="part-body">
+        <p>The naive way to sell a seat is two steps: read the tier, check whether seats remain, then write the new sold count. Between the check and the write, another request can do the same. Both read sold equals 0 with capacity 1. Both pass the check. Both write. One seat, two bookings. With fifty simultaneous buyers, the oversell is not rare, it is guaranteed.</p>
+        <p>This is the classic check-then-act race. The bug is not in the check and not in the write. The bug is the gap between them. Any logic of the form "look, decide, then update based on what you saw" is unsafe when others can act in the gap, unless the decision and the update are made indivisible.</p>
+        <p>JavaScript being single-threaded does not save you. Requests interleave at every await point, and the moment storage is a real database, reads and writes are separate operations with real time between them. The memory repository hid this because its check and update happened in one synchronous breath. SQLite exposed it, which is exactly why real storage had to arrive before the system could be trusted.</p>
+        <div class="callout">
+          <strong>The lesson</strong>
+          If correctness depends on nothing changing between your check and your act, you do not have correctness. You have luck.
+        </div>
+      </div>
+    </details>
+
+    <nav class="part-nav" aria-label="Part navigation">
+      <a href="#part-2">← Part 2: schema.sql</a>
+      <a href="#part-4">Part 4: The atomic fix →</a>
+    </nav>
+
+    <details class="part-card" id="part-4">
+      <summary>Part 4: reserveSeats: one atomic update</summary>
+      <div class="part-body">
+        <pre><code>async reserveSeats(tierId, qty) {
+  const r = db.prepare("UPDATE ticket_tiers SET sold = sold + ? WHERE id = ? AND sold + ? &lt;= capacity").run(qty, tierId, qty);
+  return r.changes &gt; 0;
+},
+async releaseSeats(tierId, qty) {
+  db.prepare("UPDATE ticket_tiers SET sold = MAX(0, sold - ?) WHERE id = ?").run(qty, tierId);
+},</code></pre>
+        <p><strong>Simple explanation:</strong> the check moves inside the update. The statement says: increase sold by qty, but only for the tier where sold plus qty still fits within capacity. SQLite executes that as one indivisible operation. There is no gap for another buyer to slip through, because looking and taking are now the same act.</p>
+        <p>The result tells the story. <code>r.changes</code> is 1 if a row was updated, meaning seats were reserved. It is 0 if no row matched, meaning either the tier does not exist or there was not enough room. The function returns that as true or false, and the booking service turns false into a <code>SOLD_OUT</code> conflict. No exception for an expected outcome; sold out is normal business, not a crash.</p>
+        <p><code>releaseSeats</code> is the mirror: give seats back on cancellation or expiry, floored at zero with <code>MAX(0, ...)</code> so a double release can never drive sold negative. The same conditional-update pattern later guards booking transitions, updating only where the current status is the expected one, so two simultaneous payments cannot both succeed.</p>
+        <p>All values travel as bound parameters, the question marks, never string-built into SQL. That is what prevents SQL injection, and it is used in every query in the repository.</p>
+        <div class="callout">
+          <strong>The lesson</strong>
+          Make the database decide and act in one statement. Atomicity is a property you design, not a hope you hold.
+        </div>
+      </div>
+    </details>
+
+    <nav class="part-nav" aria-label="Part navigation">
+      <a href="#part-3">← Part 3: The race</a>
+      <a href="#part-5">Part 5: Proof and limits →</a>
+    </nav>
+
+    <details class="part-card" id="part-5">
+      <summary>Part 5: Proof, demo, and limits</summary>
+      <div class="part-body">
+        <pre><code>test("50 simultaneous bookings for 1 seat: exactly 1 succeeds", async () =&gt; {
+  const repo = createSqliteRepository(openDb(":memory:"));
+  const events = createEventService(repo);
+  const bookings = createBookingService(repo, createMockPaymentGateway());
+  const ev = await events.createEvent({ title: "Last Ticket", city: "Lagos", venue: "Hall", date: "2027-03-01" });
+  const tier = await events.addTier(ev.id, { name: "General", priceCents: 1000, capacity: 1 });
+  await events.publish(ev.id);
+  const results = await Promise.allSettled(
+    Array.from({ length: 50 }, (_, i) =&gt;
+      bookings.createBooking("user_" + i, { eventId: ev.id, tierId: tier.id, quantity: 1 }))
+  );
+  assert.equal(results.filter((r) =&gt; r.status === "fulfilled").length, 1);
+  assert.equal(results.filter((r) =&gt; r.status === "rejected" &amp;&amp; r.reason.code === "SOLD_OUT").length, 49);
+  assert.equal((await repo.getTier(tier.id)).booked, 1);
+});</code></pre>
+        <p><strong>Simple explanation:</strong> fifty buyers, one seat, all at once with <code>Promise.allSettled</code>, which waits for every attempt whether it succeeds or fails. The assertions are exact: precisely 1 fulfilled, precisely 49 rejected with code <code>SOLD_OUT</code>, and the stored sold count is exactly 1. Not "at most a few". Exactly one.</p>
+        <p>The same scenario exists as <code>scripts/oversell-demo.js</code>, runnable outside the test suite, printing succeeded, soldOut, other, seatsSold, and capacity. A marker can run the demo and watch the numbers, not just trust the test. Proof you can execute beats proof you must believe.</p>
+
+        <h2>Honest limits</h2>
+        <p>SQLite is a single-file database; it suits this scale and would need replacing for many simultaneous writers across servers. Migrations in <code>connection.js</code> are a small hand-written list that adds missing columns, adequate here, not a full migration framework. Some repository methods read then conditionally update, relying on the conditional update for safety, which is correct but subtle. And reserving seats before payment means abandoned bookings hold seats until expiry, which Build 8 addresses.</p>
+        <div class="callout">
+          <strong>The lesson</strong>
+          Fifty buyers, one seat, exactly one winner, proven by a test and a demo. That is the standard every concurrency claim should meet.
+        </div>
+      </div>
+    </details>
+
+    <nav class="part-nav" aria-label="Part navigation">
+      <a href="#part-4">← Part 4: The atomic fix</a>
+      <a href="#part-1">Back to contents ↑</a>
+    </nav>
+
+    <nav class="pager" aria-label="Build navigation">
+      <a href="build-04.html">← Build 4</a>
+      <a href="build-06.html">Build 6 →</a>
+    </nav>
+  </article>
+</main>
+
+<footer>
+  <span>Built in the Open · A capstone learning site</span>
+  <span>Plain HTML, CSS, and JavaScript. No trackers. No frameworks.</span>
+</footer>
+</body>
+</html>

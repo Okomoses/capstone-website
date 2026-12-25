@@ -54,80 +54,78 @@
   <section class="builds" aria-label="The nine builds">
 
     <article class="card">
-      <p class="meta">Build 1 · Foundations</p>
-      <span class="status done">DONE</span>
-      <h3>The Domain Model</h3>
-      <p>Events, tickets, and bookings as honest objects that refuse invalid states.</p>
+      <p class="meta">Build 1 · Domain</p>
+      <span class="status done">READY</span>
+      <h3>The Domain Core</h3>
+      <p>Events, tiers, bookings, and waitlists as plain JavaScript rules that refuse to lie. Errors, secure IDs, and the oversell rule.</p>
       <p><a href="build-01.html">Read Build 1</a></p>
     </article>
 
     <article class="card">
-      <p class="meta">Build 2 · Rules</p>
-      <span class="status done">DONE</span>
-      <h3>Validation and Errors</h3>
-      <p>Bad input rejected early, with messages a human can act on.</p>
+      <p class="meta">Build 2 · Quality</p>
+      <span class="status next">NEXT</span>
+      <h3>Search, Sorting, and Queues</h3>
+      <p>Finding events fast and fairly: filtering, merge sort by date, and a real queue behind the waitlist.</p>
       <p><a href="build-02.html">Read Build 2</a></p>
     </article>
 
     <article class="card">
-      <p class="meta">Build 3 · Storage</p>
-      <span class="status done">DONE</span>
-      <h3>The Repository</h3>
-      <p>Saving and finding records behind a clean interface, no leakage.</p>
+      <p class="meta">Build 3 · Rules</p>
+      <span class="status next">QUEUED</span>
+      <h3>The Booking State Machine</h3>
+      <p>Pending, paid, cancelled, refunded, checked in. The lifecycle law that no booking may break.</p>
       <p><a href="build-03.html">Read Build 3</a></p>
     </article>
 
     <article class="card">
-      <p class="meta">Build 4 · Logic</p>
-      <span class="status done">DONE</span>
-      <h3>The Booking Service</h3>
-      <p>The rules of reserving, paying, and cancelling, in one accountable place.</p>
+      <p class="meta">Build 4 · Interface</p>
+      <span class="status next">QUEUED</span>
+      <h3>The REST API</h3>
+      <p>The domain rules exposed over HTTP: routes in, JSON out, status codes that tell the truth.</p>
       <p><a href="build-04.html">Read Build 4</a></p>
     </article>
 
     <article class="card">
-      <p class="meta">Build 5 · Safety</p>
-      <span class="status done">DONE</span>
-      <h3>Concurrency</h3>
-      <p>Two buyers, one last seat. Locks and atomicity decide fairly.</p>
+      <p class="meta">Build 5 · Storage</p>
+      <span class="status next">QUEUED</span>
+      <h3>SQLite and the Oversell Fix</h3>
+      <p>Real persistence, and the race where 50 buyers took 1 seat, fixed with one atomic update.</p>
       <p><a href="build-05.html">Read Build 5</a></p>
     </article>
 
     <article class="card">
-      <p class="meta">Build 6 · Interface</p>
-      <span class="status done">DONE</span>
-      <h3>The HTTP Layer</h3>
-      <p>Requests in, responses out, status codes that tell the truth.</p>
+      <p class="meta">Build 6 · Frontend</p>
+      <span class="status next">QUEUED</span>
+      <h3>Wired to the Real API</h3>
+      <p>Vanilla JavaScript pages talking to the live backend, after the mock data was caught lying.</p>
       <p><a href="build-06.html">Read Build 6</a></p>
     </article>
 
     <article class="card">
       <p class="meta">Build 7 · Trust</p>
-      <span class="status done">DONE</span>
-      <h3>Security</h3>
-      <p>Authentication, authorisation, and refusing to trust the client.</p>
+      <span class="status next">QUEUED</span>
+      <h3>Auth and Roles</h3>
+      <p>Attendees, organizers, and staff. Only organizers create events, and bookings stay private to their owner.</p>
       <p><a href="build-07.html">Read Build 7</a></p>
     </article>
 
     <article class="card">
-      <p class="meta">Build 8 · Proof</p>
-      <span class="status done">DONE</span>
-      <h3>Testing</h3>
-      <p>Tests that fail loudly when the truth changes, and pass quietly otherwise.</p>
+      <p class="meta">Build 8 · Time</p>
+      <span class="status next">QUEUED</span>
+      <h3>Holds, Expiry, and Waitlist Offers</h3>
+      <p>Pending bookings hold seats, expire on schedule, and freed seats are offered down the waitlist.</p>
       <p><a href="build-08.html">Read Build 8</a></p>
     </article>
 
     <article class="card">
       <p class="meta">Build 9 · Delivery</p>
-      <span class="status done">DONE</span>
-      <h3>Deployment</h3>
-      <p>The system leaves the laptop: packaged, configured, and observable.</p>
+      <span class="status next">QUEUED</span>
+      <h3>QR Tickets and Check-In</h3>
+      <p>Signed ticket tokens rendered as QR codes, staff check-in, rate limits, and security headers.</p>
       <p><a href="build-09.html">Read Build 9</a></p>
     </article>
 
   </section>
-</main>
-
 </main>
 
 <footer>

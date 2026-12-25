@@ -1,0 +1,139 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:[STRIPPED] base-uri 'self'; form-action 'self'">
+<meta name="referrer" content="no-referrer">
+<title>Capstone Website</title>
+<meta name="description" content="Nine builds. Real code. Real mistakes. Real proof. A capstone learning website for students, markers, and the public.">
+<link rel="stylesheet" href="assets/style.css">
+<script src="assets/main.js" defer></script>
+</head>
+<body>
+<header class="topbar">
+  <a class="brand" href="index.html">Built in the Open</a>
+  <nav>
+    <a href="#builds">Builds</a>
+    <a href="concepts.html">Concepts</a>
+    <a href="mistakes.html">Mistakes</a>
+    <a href="final.html">Final</a>
+  </nav>
+</header>
+
+<main class="wrap">
+  <p class="badge">A CAPSTONE LEARNING SITE</p>
+  <h1>The Ticket System,<br>Built in the Open</h1>
+  <p class="lede">Nine builds. Real code. Real mistakes. Real proof.
+  A complete ticket booking system, explained file by file,
+  for students learning, markers assessing, and anyone curious.</p>
+
+  <section class="doors" aria-label="Choose your path">
+    <a class="door" href="#builds" data-audience="learner">
+      <h3>I am learning</h3>
+      <p>Start at Build 1 and climb. Every idea explained, every line of code earned.</p>
+      <p class="go">Start the climb</p>
+    </a>
+    <a class="door" href="final.html" data-audience="marker">
+      <h3>I am marking</h3>
+      <p>Evidence first: what was built, what it proves, and where to verify it.</p>
+      <p class="go">See the evidence</p>
+    </a>
+    <a class="door" href="concepts.html" data-audience="explorer">
+      <h3>I am exploring</h3>
+      <p>Curious how software gets built? Wander the concepts and the mistakes.</p>
+      <p class="go">Wander in</p>
+    </a>
+  </section>
+
+  <p id="path-note" class="lede" hidden></p>
+
+  <h2 id="builds">The nine builds</h2>
+  <p class="lede">Each build added one layer of the system and one layer of understanding. Read in order, or jump to the proof you need.</p>
+
+  <section class="builds" aria-label="The nine builds">
+
+    <article class="card">
+      <p class="meta">Build 1 · Foundations</p>
+      <span class="status done">DONE</span>
+      <h3>The Domain Model</h3>
+      <p>Events, tickets, and bookings as honest objects that refuse invalid states.</p>
+      <p><a href="build-01.html">Read Build 1</a></p>
+    </article>
+
+    <article class="card">
+      <p class="meta">Build 2 · Rules</p>
+      <span class="status done">DONE</span>
+      <h3>Validation and Errors</h3>
+      <p>Bad input rejected early, with messages a human can act on.</p>
+      <p><a href="build-02.html">Read Build 2</a></p>
+    </article>
+
+    <article class="card">
+      <p class="meta">Build 3 · Storage</p>
+      <span class="status done">DONE</span>
+      <h3>The Repository</h3>
+      <p>Saving and finding records behind a clean interface, no leakage.</p>
+      <p><a href="build-03.html">Read Build 3</a></p>
+    </article>
+
+    <article class="card">
+      <p class="meta">Build 4 · Logic</p>
+      <span class="status done">DONE</span>
+      <h3>The Booking Service</h3>
+      <p>The rules of reserving, paying, and cancelling, in one accountable place.</p>
+      <p><a href="build-04.html">Read Build 4</a></p>
+    </article>
+
+    <article class="card">
+      <p class="meta">Build 5 · Safety</p>
+      <span class="status done">DONE</span>
+      <h3>Concurrency</h3>
+      <p>Two buyers, one last seat. Locks and atomicity decide fairly.</p>
+      <p><a href="build-05.html">Read Build 5</a></p>
+    </article>
+
+    <article class="card">
+      <p class="meta">Build 6 · Interface</p>
+      <span class="status done">DONE</span>
+      <h3>The HTTP Layer</h3>
+      <p>Requests in, responses out, status codes that tell the truth.</p>
+      <p><a href="build-06.html">Read Build 6</a></p>
+    </article>
+
+    <article class="card">
+      <p class="meta">Build 7 · Trust</p>
+      <span class="status done">DONE</span>
+      <h3>Security</h3>
+      <p>Authentication, authorisation, and refusing to trust the client.</p>
+      <p><a href="build-07.html">Read Build 7</a></p>
+    </article>
+
+    <article class="card">
+      <p class="meta">Build 8 · Proof</p>
+      <span class="status done">DONE</span>
+      <h3>Testing</h3>
+      <p>Tests that fail loudly when the truth changes, and pass quietly otherwise.</p>
+      <p><a href="build-08.html">Read Build 8</a></p>
+    </article>
+
+    <article class="card">
+      <p class="meta">Build 9 · Delivery</p>
+      <span class="status done">DONE</span>
+      <h3>Deployment</h3>
+      <p>The system leaves the laptop: packaged, configured, and observable.</p>
+      <p><a href="build-09.html">Read Build 9</a></p>
+    </article>
+
+  </section>
+</main>
+
+</main>
+
+<footer>
+  <span>Built in the Open · A capstone learning site</span>
+  <span>Plain HTML, CSS, and JavaScript. No trackers. No frameworks.</span>
+</footer>
+
+</body>
+</html>

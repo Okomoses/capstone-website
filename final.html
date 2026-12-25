@@ -1,0 +1,143 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:[STRIPPED] base-uri 'self'; form-action 'self'">
+<meta name="referrer" content="no-referrer">
+<title>Final · Built in the Open</title>
+<meta name="description" content="The finished ticket system in one view: architecture, the journey of one booking, proof in numbers, honest limits, and what would come next.">
+<link rel="stylesheet" href="assets/style.css">
+<script src="assets/main.js" defer></script>
+</head>
+<body>
+<header class="topbar">
+  <a class="brand" href="index.html">Built in the Open</a>
+  <nav>
+    <a href="index.html#builds">Builds</a>
+    <a href="concepts.html">Concepts</a>
+    <a href="mistakes.html">Mistakes</a>
+    <a href="final.html">Final</a>
+  </nav>
+</header>
+
+<main class="wrap">
+  <article class="prose">
+    <p class="badge">FINAL</p>
+    <h1>The System, Whole</h1>
+    <p class="lede">Nine builds produced one working ticket system. This page is the whole of it in one view.</p>
+    <p>Click any part below to open it.</p>
+
+    <nav class="toc" aria-label="On this page">
+      <strong>On this page</strong>
+      <ol>
+        <li><a href="#part-1">Architecture in one view</a></li>
+        <li><a href="#part-2">The journey of one booking</a></li>
+        <li><a href="#part-3">Proof in numbers</a></li>
+        <li><a href="#part-4">Honest limits</a></li>
+        <li><a href="#part-5">What would come next</a></li>
+      </ol>
+    </nav>
+
+    <details class="part-card" id="part-1">
+      <summary>Part 1: Architecture in one view</summary>
+      <div class="part-body">
+        <p>Browser pages in vanilla JavaScript call one API client, which speaks JSON over HTTP to a Node server with no framework. Routes validate and authorize, then call services. Services hold the rules and depend on injected interfaces: a repository, a payment gateway, a clock. The repository is SQLite in production and in-memory fakes in tests. Domain code at the centre knows nothing of HTTP, SQL, or the browser.</p>
+        <p>Each layer translates at its border. HTTP status codes tell the truth. Money is integer cents inside and naira strings at display. Database rows become domain shapes through mappers. Errors carry codes the frontend can show.</p>
+        <p>The builds map onto the layers: <a href="build-01.html">domain</a>, <a href="build-02.html">quality</a>, <a href="build-03.html">rules</a>, <a href="build-04.html">interface</a>, <a href="build-05.html">storage</a>, <a href="build-06.html">frontend</a>, <a href="build-07.html">trust</a>, <a href="build-08.html">time</a>, <a href="build-09.html">delivery</a>.</p>
+        <div class="callout">
+          <strong>In one sentence</strong>
+          Pure rules at the centre, injected dependencies around them, honest borders everywhere.
+        </div>
+      </div>
+    </details>
+
+    <nav class="part-nav" aria-label="Part navigation">
+      <a href="#part-1">← Part 1 start</a>
+      <a href="#part-2">Part 2: One booking →</a>
+    </nav>
+
+    <details class="part-card" id="part-2">
+      <summary>Part 2: The journey of one booking</summary>
+      <div class="part-body">
+        <p>An attendee registers; the password is scrypt-hashed, a signed token returns. They search events by city and price; the server filters and merge-sorts real rows. They open an event, choose two seats; an atomic update reserves them or refuses, and a 10-minute hold begins, counting down on screen.</p>
+        <p>They pay with the mock gateway inside the window. The booking turns paid, and a ticket payload is minted: reference, event, tier, quantity, signed with the ticket secret, rendered as a QR code in the browser.</p>
+        <p>Plans change: cancelling a week ahead refunds in full, two days ahead refunds half, and released seats are offered to the waitlist head for five minutes. Or plans hold: at the door, staff scan the code, the signature verifies, the record matches, and an atomic update marks it used. A second scan is refused. Every step in that journey is a build on this site.</p>
+        <div class="callout">
+          <strong>In one sentence</strong>
+          Search, hold, pay, prove, enter, with fairness rules at every point of scarcity.
+        </div>
+      </div>
+    </details>
+
+    <nav class="part-nav" aria-label="Part navigation">
+      <a href="#part-1">← Part 1: Architecture</a>
+      <a href="#part-3">Part 3: Proof →</a>
+    </nav>
+
+    <details class="part-card" id="part-3">
+      <summary>Part 3: Proof in numbers</summary>
+      <div class="part-body">
+        <p>149 tests passing, 1 skipped, 0 failing. The skipped test is a load test excluded from the default run, stated rather than hidden.</p>
+        <p>50 simultaneous buyers for 1 seat produce exactly 1 booking. Two simultaneous scans of one ticket produce exactly 1 admission. Refund boundaries are tested on both sides of 7 days and 2 days. Holds expire at 10 minutes, waitlist offers at 5, proven with a fake clock in milliseconds. Login is rate limited to 20 attempts per minute per IP, check-in to 60. Tokens expire in 24 hours. The server refuses to start without two distinct secrets.</p>
+        <p>Zero runtime dependencies beyond Node itself and SQLite. Zero frameworks in the frontend. This site mirrors that: plain HTML, CSS, and JavaScript, no trackers.</p>
+        <div class="callout">
+          <strong>In one sentence</strong>
+          The numbers that matter are guarantees under contention, and each one has a test.
+        </div>
+      </div>
+    </details>
+
+    <nav class="part-nav" aria-label="Part navigation">
+      <a href="#part-2">← Part 2: One booking</a>
+      <a href="#part-4">Part 4: Limits →</a>
+    </nav>
+
+    <details class="part-card" id="part-4">
+      <summary>Part 4: Honest limits</summary>
+      <div class="part-body">
+        <p>Payment is a mock gateway; no real money moves and no card data touches the app. Anyone can self-register as staff. Rate limits are in-memory and per IP. Tokens live in localStorage and cannot be revoked before expiry. Hold expiry is lazy, without a background sweeper. There is no password reset, no email verification, no ticket delivery by email or SMS. The database is one SQLite file, correct at this scale, a ceiling beyond it.</p>
+        <p>None of these were discovered by an attacker or a marker. They are written in the project security checklist and repeated on the <a href="mistakes.html">Mistakes</a> page, each with its mitigation or its future fix.</p>
+        <div class="callout">
+          <strong>In one sentence</strong>
+          The limits list is shorter than the capability list, and both are public.
+        </div>
+      </div>
+    </details>
+
+    <nav class="part-nav" aria-label="Part navigation">
+      <a href="#part-3">← Part 3: Proof</a>
+      <a href="#part-5">Part 5: What next →</a>
+    </nav>
+
+    <details class="part-card" id="part-5">
+      <summary>Part 5: What would come next</summary>
+      <div class="part-body">
+        <p>In order of value: a real payment gateway behind the existing interface, since the seam already exists. Provisioned staff accounts and password reset, closing the admitted auth gaps. A background sweeper for expired holds and offers, so availability never waits on lazy expiry. Email delivery of tickets and waitlist offers, turning pull into push.</p>
+        <p>Then scale, only if needed: move rate limiting and sessions to shared storage, and the database from SQLite to a client-server engine, behind the same repository interface the tests already fake. The architecture was chosen so each of these is a replacement at a border, not a rewrite at the centre.</p>
+        <p>That is the capstone: a system built in nine honest increments, mistakes kept on the record, concepts reused until they became habits. Built in the open.</p>
+        <div class="callout">
+          <strong>In one sentence</strong>
+          Good seams make the future a series of replacements, not rewrites.
+        </div>
+      </div>
+    </details>
+
+    <nav class="part-nav" aria-label="Part navigation">
+      <a href="#part-4">← Part 4: Limits</a>
+      <a href="#part-1">Back to contents ↑</a>
+    </nav>
+
+    <nav class="pager" aria-label="Page navigation">
+      <a href="mistakes.html">← Mistakes</a>
+      <a href="index.html">Home →</a>
+    </nav>
+  </article>
+</main>
+
+<footer>
+  <span>Built in the Open · A capstone learning site</span>
+  <span>Plain HTML, CSS, and JavaScript. No trackers. No frameworks.</span>
+</footer>
+</body>
+</html>

@@ -1,0 +1,199 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:[STRIPPED] base-uri 'self'; form-action 'self'">
+<meta name="referrer" content="no-referrer">
+<title>Build 8: Time, Holds and Waitlists · Built in the Open</title>
+<meta name="description" content="Build 8 of the ticket system: 10-minute booking holds, 5-minute waitlist offers, refund windows, lazy expiry, and an injectable clock for testing time.">
+<link rel="stylesheet" href="assets/style.css">
+<script src="assets/main.js" defer></script>
+</head>
+<body>
+<header class="topbar">
+  <a class="brand" href="index.html">Built in the Open</a>
+  <nav>
+    <a href="index.html#builds">Builds</a>
+    <a href="concepts.html">Concepts</a>
+    <a href="mistakes.html">Mistakes</a>
+    <a href="final.html">Final</a>
+  </nav>
+</header>
+
+<main class="wrap">
+  <article class="prose">
+    <p class="badge">BUILD 8 · TIME</p>
+    <h1>Time, Holds and Waitlists</h1>
+    <p class="lede">Seats are scarce and people hesitate. Build 8 makes hesitation fair: holds expire, offers expire, refunds shrink as the event approaches.</p>
+    <p>Click any part below to open it. Inside each part you will find the real code first, then a simple explanation of what every item does.</p>
+
+    <nav class="toc" aria-label="On this page">
+      <strong>On this page</strong>
+      <ol>
+        <li><a href="#part-1">Overview: three clocks</a></li>
+        <li><a href="#part-2">The 10-minute hold</a></li>
+        <li><a href="#part-3">Waitlist offers, first in first out</a></li>
+        <li><a href="#part-4">Refund windows</a></li>
+        <li><a href="#part-5">Testing time, and honest limits</a></li>
+      </ol>
+    </nav>
+
+    <details class="part-card" id="part-1">
+      <summary>Part 1: Overview: three clocks</summary>
+      <div class="part-body">
+        <p>Three time rules govern the system. A booking hold lasts 10 minutes: reserve seats, pay within the window, or lose them. A waitlist offer lasts 5 minutes: when seats free up, the person at the front gets a short window to accept before the offer moves on. Refunds depend on distance to the event: full at a week or more, half at two days or more, nothing inside two days.</p>
+        <p>Every rule exists because seats held by someone who will never pay are seats denied to someone who would. Without expiry, one abandoned checkout locks inventory forever. With expiry, the system self-heals.</p>
+        <pre><code>export function createClock(startMs = Date.now()) {
+  let nowMs = startMs;
+  return {
+    now: () =&gt; new Date(nowMs),
+    nowMs: () =&gt; nowMs,
+    advance: (ms) =&gt; { nowMs += ms; return new Date(nowMs); },
+    set: (value) =&gt; { nowMs = new Date(value).getTime(); return new Date(nowMs); },
+  };
+}
+export const systemClock = { now: () =&gt; new Date(), nowMs: () =&gt; Date.now() };</code></pre>
+        <p><strong>Simple explanation:</strong> services never call <code>Date.now()</code> directly. They receive a clock. Production gets <code>systemClock</code>, real time. Tests get <code>createClock</code>, a fake they can advance by 11 minutes instantly to watch a hold expire, instead of waiting 11 real minutes. Time is a dependency, injected like the repository and the payment gateway. That single decision makes every rule in this build testable.</p>
+        <div class="callout">
+          <strong>The lesson</strong>
+          If code reads the clock directly, time-based logic is untestable. Inject the clock.
+        </div>
+      </div>
+    </details>
+
+    <nav class="part-nav" aria-label="Part navigation">
+      <a href="#part-1">← Part 1 start</a>
+      <a href="#part-2">Part 2: The hold →</a>
+    </nav>
+
+    <details class="part-card" id="part-2">
+      <summary>Part 2: The 10-minute hold</summary>
+      <div class="part-body">
+        <pre><code>export function createBookingService(repo, gateway, { clock = systemClock, holdMs = 10 * 60 * 1000, seatService = null } = {}) {
+  // ...
+  const booking = {
+    id: newId(), reference: newReference(), userId: user, tierId, quantity,
+    totalCents: tier.priceCents * quantity, status: "pending", chargeId: null,
+    createdAt: nowIso(), expiresAt: new Date(clock.nowMs() + holdMs).toISOString(),
+  };</code></pre>
+        <p><strong>Simple explanation:</strong> creating a booking reserves seats through the atomic update from Build 5 and stamps <code>expiresAt</code>, now plus 10 minutes. The event page from Build 6 shows this as a live countdown. The hold duration is a parameter with a default, so tests can shorten it and production tuning needs no code change.</p>
+        <pre><code>if (booking.status === "pending" &amp;&amp; booking.expiresAt &amp;&amp; Date.parse(booking.expiresAt) &lt;= clock.nowMs()) {
+  await expireBooking(booking);
+  throw conflict("BOOKING_EXPIRED", "Booking hold has expired");
+}</code></pre>
+        <p>Expiry is lazy: there is no background timer sweeping for dead holds. Instead, the moment someone tries to pay an expired booking, the service expires it on the spot, transitions pending to cancelled, releases the seats, offers them to the waitlist, and returns 409 <code>BOOKING_EXPIRED</code>. The transition is guarded, only a still-pending booking can expire, so two simultaneous attempts cannot release the same seats twice.</p>
+        <p>Lazy expiry has a trade-off, stated in Part 5: seats from an abandoned hold stay locked until something touches that booking or an expiry pass runs. Correctness never depends on timing; only availability does.</p>
+        <div class="callout">
+          <strong>The lesson</strong>
+          Check expiry at the moment of use. A deadline enforced lazily is still enforced.
+        </div>
+      </div>
+    </details>
+
+    <nav class="part-nav" aria-label="Part navigation">
+      <a href="#part-1">← Part 1: Overview</a>
+      <a href="#part-3">Part 3: Waitlist →</a>
+    </nav>
+
+    <details class="part-card" id="part-3">
+      <summary>Part 3: Waitlist offers, first in first out</summary>
+      <div class="part-body">
+        <pre><code>async function offerNext(tierId) {
+  const offered = [];
+  for (;;) {
+    const tier = await repo.getTier(tierId);
+    if (!tier) return offered;
+    const available = tier.capacity - tier.booked;
+    const waiting = (await repo.listWaitlistByTier(tierId))
+      .filter((w) =&gt; w.status === "waiting")
+      .sort((a, b) =&gt; a.createdAt.localeCompare(b.createdAt));
+    const head = waiting[0];
+    if (!head || head.quantity &gt; available) return offered;
+    if (!(await repo.reserveSeats(tierId, head.quantity))) return offered;
+    const entry = await repo.transitionWaitlist(head.id, "waiting", {
+      status: "offered",
+      offerExpiresAt: new Date(clock.nowMs() + offerMs).toISOString(),
+    });
+    if (!entry) { await repo.releaseSeats(tierId, head.quantity); return offered; }
+    offered.push(entry);
+  }
+}</code></pre>
+        <p><strong>Simple explanation:</strong> when seats free up, through cancellation, expiry, or refund, the seat service releases them and calls <code>offerNext</code>. The queue is sorted by creation time, strictly first in first out. If the head of the queue wants more seats than are available, nobody behind them jumps ahead; the loop stops. That is a fairness choice: strict order over maximum fill.</p>
+        <p>Seats are reserved before the offer is made, using the same atomic reserve as booking, so an offered seat cannot be sold to a walk-up buyer during the 5-minute window. If the status transition fails, because someone else already handled this entry, the reservation is released immediately. Every path either completes cleanly or undoes itself.</p>
+        <p>Joining is guarded too: you cannot join a tier that still has seats, 409 <code>NOT_SOLD_OUT</code>, and you cannot join twice, 409 <code>ALREADY_ON_WAITLIST</code>. Accepting an offer creates a normal pending booking with its own fresh 10-minute hold, rejoining the standard flow. An expired offer returns 409 <code>OFFER_EXPIRED</code>, releases its seats, and offers them to the next person. The queue always moves.</p>
+        <p>The domain also contains a hand-built linked-list queue, <code>waitlistsQueue.js</code>, with head and tail pointers for constant-time enqueue and dequeue, the data-structures exercise behind the service logic.</p>
+        <div class="callout">
+          <strong>The lesson</strong>
+          Reserve first, then offer. An offer for seats someone else can buy is not an offer, it is a race.
+        </div>
+      </div>
+    </details>
+
+    <nav class="part-nav" aria-label="Part navigation">
+      <a href="#part-2">← Part 2: The hold</a>
+      <a href="#part-4">Part 4: Refunds →</a>
+    </nav>
+
+    <details class="part-card" id="part-4">
+      <summary>Part 4: Refund windows</summary>
+      <div class="part-body">
+        <pre><code>const DAY = 24 * 60 * 60 * 1000;
+export function calculateRefund({ amountCents, startsAt, now }) {
+  const start = new Date(startsAt).getTime();
+  const at = new Date(now).getTime();
+  if (!Number.isInteger(amountCents) || amountCents &lt; 0) throw new AppError(400, "VALIDATION", "amountCents must be a non-negative integer");
+  if (Number.isNaN(start) || Number.isNaN(at)) throw new AppError(400, "VALIDATION", "startsAt and now must be valid dates");
+  if (at &gt;= start) throw new AppError(409, "EVENT_STARTED", "Event has already started");
+  const msLeft = start - at;
+  const percent = msLeft &gt;= 7 * DAY ? 100 : msLeft &gt;= 2 * DAY ? 50 : 0;
+  return { percent, refundCents: Math.floor(amountCents * percent / 100) };
+}</code></pre>
+        <p><strong>Simple explanation:</strong> the whole refund policy is one pure function. Seven or more days before the event, 100 percent. Two or more days, 50 percent. Inside two days, zero. At or after start, cancellation is refused entirely with 409 <code>EVENT_STARTED</code>. Boundaries are inclusive at the generous side: exactly 7 days still earns a full refund. Refund cents use <code>Math.floor</code>, so rounding never creates money.</p>
+        <p>Pure means same inputs, same output, no clock reading, no database. <code>now</code> is passed in. That makes the boundary cases trivially testable, and <code>test/refund-policy.test.js</code> does exactly that: just inside and just outside each threshold.</p>
+        <p>Cancellation uses a preview first: the API can show percent and refund amount before the user confirms, computed by the same function the real cancellation uses, so the preview can never disagree with the outcome. A paid booking with a refund becomes status refunded; with zero refund, cancelled. Seats release and flow to the waitlist either way.</p>
+        <div class="callout">
+          <strong>The lesson</strong>
+          Money rules belong in pure functions with explicit boundaries, tested on both sides of every line.
+        </div>
+      </div>
+    </details>
+
+    <nav class="part-nav" aria-label="Part navigation">
+      <a href="#part-3">← Part 3: Waitlist</a>
+      <a href="#part-5">Part 5: Testing and limits →</a>
+    </nav>
+
+    <details class="part-card" id="part-5">
+      <summary>Part 5: Testing time, and honest limits</summary>
+      <div class="part-body">
+        <h2>How time is proven</h2>
+        <p>With the fake clock, a test creates a booking, advances 11 minutes, attempts payment, and expects <code>BOOKING_EXPIRED</code> plus released seats, all in milliseconds of real time. Offer expiry, queue order, and refund boundaries get the same treatment. Deterministic time turns the flakiest category of tests into the most reliable.</p>
+
+        <h2>Honest limits</h2>
+        <p>Expiry is lazy, so an abandoned hold's seats can sit locked until the booking is touched or an expiry pass runs; a production system would add a periodic sweeper. The ai-log records a related find: <code>cancelledAt</code> and <code>expiresAt</code> were returned by the service but not persisted in SQLite at one stage, found and noted rather than hidden. Strict first-in-first-out can leave seats empty when the head wants more than freed up. Offer notification is pull-based: users watch My tickets, no email or SMS is sent. And refund percentages are policy constants in code, not organizer-configurable.</p>
+        <div class="callout">
+          <strong>The lesson</strong>
+          Fairness under scarcity is a set of explicit time rules, each one written down, bounded, and tested.
+        </div>
+      </div>
+    </details>
+
+    <nav class="part-nav" aria-label="Part navigation">
+      <a href="#part-4">← Part 4: Refunds</a>
+      <a href="#part-1">Back to contents ↑</a>
+    </nav>
+
+    <nav class="pager" aria-label="Build navigation">
+      <a href="build-07.html">← Build 7</a>
+      <a href="build-09.html">Build 9 →</a>
+    </nav>
+  </article>
+</main>
+
+<footer>
+  <span>Built in the Open · A capstone learning site</span>
+  <span>Plain HTML, CSS, and JavaScript. No trackers. No frameworks.</span>
+</footer>
+</body>
+</html>

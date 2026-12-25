@@ -1,0 +1,190 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:[STRIPPED] base-uri 'self'; form-action 'self'">
+<meta name="referrer" content="no-referrer">
+<title>Build 9: Delivery, Tickets and Check-in · Built in the Open</title>
+<meta name="description" content="Build 9 of the ticket system: signed QR tickets, single-use staff check-in, organizer lifecycle, production hardening, and 149 passing tests.">
+<link rel="stylesheet" href="assets/style.css">
+<script src="assets/main.js" defer></script>
+</head>
+<body>
+<header class="topbar">
+  <a class="brand" href="index.html">Built in the Open</a>
+  <nav>
+    <a href="index.html#builds">Builds</a>
+    <a href="concepts.html">Concepts</a>
+    <a href="mistakes.html">Mistakes</a>
+    <a href="final.html">Final</a>
+  </nav>
+</header>
+
+<main class="wrap">
+  <article class="prose">
+    <p class="badge">BUILD 9 · DELIVERY</p>
+    <h1>Delivery, Tickets and Check-in</h1>
+    <p class="lede">A booking is a promise. Build 9 delivers it: a signed ticket in the buyer's hand, a scanner at the door, and a system hardened to run for real.</p>
+    <p>Click any part below to open it. Inside each part you will find the real code first, then a simple explanation of what every item does.</p>
+
+    <nav class="toc" aria-label="On this page">
+      <strong>On this page</strong>
+      <ol>
+        <li><a href="#part-1">Overview: closing the loop</a></li>
+        <li><a href="#part-2">ticket.js: signed QR payloads</a></li>
+        <li><a href="#part-3">Check-in: single use, enforced</a></li>
+        <li><a href="#part-4">Organizer lifecycle</a></li>
+        <li><a href="#part-5">Hardening, proof, and limits</a></li>
+      </ol>
+    </nav>
+
+    <details class="part-card" id="part-1">
+      <summary>Part 1: Overview: closing the loop</summary>
+      <div class="part-body">
+        <p>Every earlier build pointed here. The domain modelled bookings, the API exposed them, SQLite persisted them, the frontend sold them, auth identified the people, and time rules kept inventory fair. Build 9 answers the last question: at the door, how does staff know this ticket is real, and that it has not already been used?</p>
+        <p>The answer has two halves. Authenticity: each ticket carries an HMAC signature only the server could have produced. Single use: the database records check-in atomically, so the same ticket scanned twice, even simultaneously at two doors, admits one person.</p>
+        <p>Delivery also means operational readiness: the server refuses to start without its secrets, shuts down gracefully, and the full suite stands at 149 tests passing, 1 skipped, 0 failing.</p>
+        <div class="callout">
+          <strong>The lesson</strong>
+          A system is delivered when the last physical moment, a person at a door, works as reliably as the first line of domain code.
+        </div>
+      </div>
+    </details>
+
+    <nav class="part-nav" aria-label="Part navigation">
+      <a href="#part-1">← Part 1 start</a>
+      <a href="#part-2">Part 2: ticket.js →</a>
+    </nav>
+
+    <details class="part-card" id="part-2">
+      <summary>Part 2: ticket.js: signed QR payloads</summary>
+      <div class="part-body">
+        <pre><code>export function ticketPayload(booking, secret) {
+  const body = [booking.reference, booking.eventId, booking.tierId, booking.quantity].join(".");
+  const sig = createHmac("sha256", requireSecret(secret)).update(body).digest("base64url");
+  return "TKT1." + body + "." + sig;
+}
+
+export function parseTicket(payload, secret) {
+  const parts = String(payload).split(".");
+  if (parts.length !== 6 || parts[0] !== "TKT1") throw validation("Invalid ticket code");
+  const [, reference, eventId, tierId, quantity, sig] = parts;
+  const body = [reference, eventId, tierId, quantity].join(".");
+  const expected = createHmac("sha256", requireSecret(secret)).update(body).digest("base64url");
+  const a = Buffer.from(sig), b = Buffer.from(expected);
+  if (a.length !== b.length || !timingSafeEqual(a, b)) throw validation("Invalid ticket code");
+  return { reference, eventId, tierId, quantity: Number(quantity) };
+}</code></pre>
+        <p><strong>Simple explanation:</strong> the QR code encodes one string: a version prefix <code>TKT1</code>, then reference, event, tier, and quantity, then an HMAC-SHA256 signature over those fields. Change the quantity from 1 to 10 and the signature fails. Invent a reference and the signature fails. Only the server, holding <code>TICKET_SECRET</code>, can mint a valid code.</p>
+        <p>Note the secret separation from Build 7: tickets sign with <code>TICKET_SECRET</code>, login tokens with <code>TOKEN_SECRET</code>, and the server refuses to start if they are equal. One leaked secret must not compromise the other system. Comparison is constant-time, and every failure returns the identical "Invalid ticket code", revealing nothing about which part was wrong.</p>
+        <p>The version prefix is quiet foresight: a future format can be <code>TKT2</code> while old tickets still parse. The QR image itself is generated in the browser by <code>public/js/qr.js</code>; the server only issues the signed payload, and only for paid bookings, through <code>GET /api/bookings/:reference/ticket</code>.</p>
+        <div class="callout">
+          <strong>The lesson</strong>
+          Sign the data, version the format, separate the secrets, and make every forgery fail identically.
+        </div>
+      </div>
+    </details>
+
+    <nav class="part-nav" aria-label="Part navigation">
+      <a href="#part-1">← Part 1: Overview</a>
+      <a href="#part-3">Part 3: Check-in →</a>
+    </nav>
+
+    <details class="part-card" id="part-3">
+      <summary>Part 3: Check-in: single use, enforced</summary>
+      <div class="part-body">
+        <pre><code>async checkIn({ payload, staffId }) {
+  const parsed = parseTicket(payload);
+  const booking = await repo.getBookingByReference(parsed.reference);
+  if (!booking || booking.eventId !== parsed.eventId || booking.tierId !== parsed.tierId || booking.quantity !== parsed.quantity) {
+    throw validation("Invalid ticket code");
+  }
+  if (booking.status !== "paid") throw conflict("NOT_PAID", "Booking is not paid");
+  const updated = await repo.markCheckedIn(booking.reference, { checkedInAt: nowIso(), checkedInBy: staffId });
+  if (!updated) throw conflict("ALREADY_CHECKED_IN", "Ticket already checked in");
+  return { reference: updated.reference, quantity: updated.quantity, checkedInAt: updated.checkedInAt };
+}</code></pre>
+        <p><strong>Simple explanation:</strong> check-in verifies in layers. First the signature, inside <code>parseTicket</code>. Then the payload against the database record: event, tier, and quantity must match what was actually booked, so even a validly signed code for a different booking cannot be swapped. Then status must be paid; a refunded or cancelled ticket is refused with 409 <code>NOT_PAID</code>.</p>
+        <p>Finally, <code>markCheckedIn</code> performs the same atomic pattern as the oversell fix in Build 5: update only where not already checked in, and report whether a row changed. Two staff scanning the same ticket at the same instant produce one success and one 409 <code>ALREADY_CHECKED_IN</code>. The race that once sold one seat to 50 buyers now protects the door.</p>
+        <p>Only staff role can call this, per the Build 7 guards, and the endpoint is rate limited to 60 per minute per IP, slowing code probing. Who checked in and when are recorded on the booking.</p>
+        <div class="callout">
+          <strong>The lesson</strong>
+          Single use is a database guarantee, not a check-then-act hope. The atomic update pattern pays off twice.
+        </div>
+      </div>
+    </details>
+
+    <nav class="part-nav" aria-label="Part navigation">
+      <a href="#part-2">← Part 2: ticket.js</a>
+      <a href="#part-4">Part 4: Organizer lifecycle →</a>
+    </nav>
+
+    <details class="part-card" id="part-4">
+      <summary>Part 4: Organizer lifecycle</summary>
+      <div class="part-body">
+        <pre><code>async publishEvent(organizer, id) {
+  const event = await ownedEvent(organizer, id);
+  if (event.status === "cancelled") throw conflict("EVENT_CANCELLED", "Event is cancelled");
+  if (event.status === "published") return event;
+  const tiers = await repo.listTiersByEvent(id);
+  if (!tiers.length) throw conflict("NO_TIERS", "Add at least one ticket tier before publishing");
+  return repo.setEventStatus(id, "published");
+}</code></pre>
+        <p><strong>Simple explanation:</strong> events have a lifecycle: draft, published, cancelled. Only the owning organizer can move an event through it; <code>ownedEvent</code> returns NOT_FOUND for someone else's event, the Build 7 ownership rule. Publishing requires at least one ticket tier, 409 <code>NO_TIERS</code> otherwise, because a published event nobody can book is a broken promise. Publishing an already published event returns it unchanged; idempotent operations are safe to retry.</p>
+        <p>Unpublishing returns an event to draft. Cancelling is terminal: a cancelled event cannot be published again. Public listing shows published events only, so drafts are invisible until ready. The organizer page in the frontend drives all of this: create event, add tiers, publish, unpublish, cancel.</p>
+        <div class="callout">
+          <strong>The lesson</strong>
+          Lifecycle states with guarded transitions turn "can this happen" from scattered checks into one readable place.
+        </div>
+      </div>
+    </details>
+
+    <nav class="part-nav" aria-label="Part navigation">
+      <a href="#part-3">← Part 3: Check-in</a>
+      <a href="#part-5">Part 5: Hardening and limits →</a>
+    </nav>
+
+    <details class="part-card" id="part-5">
+      <summary>Part 5: Hardening, proof, and limits</summary>
+      <div class="part-body">
+        <pre><code>function assertRuntimeSecrets() {
+  if (!process.env.TOKEN_SECRET || !process.env.TICKET_SECRET) {
+    throw new Error("TOKEN_SECRET and TICKET_SECRET must be set");
+  }
+  if (process.env.TOKEN_SECRET === process.env.TICKET_SECRET) {
+    throw new Error("TOKEN_SECRET and TICKET_SECRET must differ");
+  }
+}</code></pre>
+        <p><strong>Simple explanation:</strong> the server fails fast. Missing or identical secrets stop startup with a clear message, rather than running insecurely and failing mysteriously later. Around this sit the other production behaviours: security headers on every response, per-IP rate limits on login and check-in, graceful shutdown on SIGTERM and SIGINT closing the HTTP server and database, and a health endpoint reporting status and time.</p>
+
+        <h2>The proof</h2>
+        <p>149 tests passing, 1 skipped, 0 failing, across domain, services, API, auth, authorization, concurrency, waitlist, refunds, and check-in. The one skip is honest: a load test excluded from the default run. The ai-log closes the build with the checklist complete: QR tickets, staff check-in, organizer lifecycle, hardening.</p>
+
+        <h2>Honest limits</h2>
+        <p>Payment remains a mock gateway; no real money moves. Anyone can still self-register as staff. Rate limits are in-memory. Expiry is lazy without a sweeper. There is no email delivery of tickets, no password reset, and the database is a single SQLite file, right for this scale, a ceiling beyond it. Nine builds in, the limits list is shorter than the capability list, and both are written down. That is delivery.</p>
+        <div class="callout">
+          <strong>The lesson</strong>
+          Fail fast on missing secrets, shut down gracefully, and let the test count and the limits list speak together.
+        </div>
+      </div>
+    </details>
+
+    <nav class="part-nav" aria-label="Part navigation">
+      <a href="#part-4">← Part 4: Organizer lifecycle</a>
+      <a href="#part-1">Back to contents ↑</a>
+    </nav>
+
+    <nav class="pager" aria-label="Build navigation">
+      <a href="build-08.html">← Build 8</a>
+      <a href="final.html">Final →</a>
+    </nav>
+  </article>
+</main>
+
+<footer>
+  <span>Built in the Open · A capstone learning site</span>
+  <span>Plain HTML, CSS, and JavaScript. No trackers. No frameworks.</span>
+</footer>
+</body>
+</html>

@@ -1,29 +1,38 @@
-<!DOCTYPE html>
+﻿<!DOCTYPE html>
 <html lang="en">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:[STRIPPED] base-uri 'self'; form-action 'self'">
 <meta name="referrer" content="no-referrer">
-<title>Build 9: Delivery, Tickets and Check-in · Built in the Open</title>
+<title>Build 9: Delivery, Tickets and Check-in Â· Built in the Open</title>
 <meta name="description" content="Build 9 of the ticket system: signed QR tickets, single-use staff check-in, organizer lifecycle, production hardening, and 149 passing tests.">
+<meta name="theme-color" content="#FAF7F2">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Built in the Open">
+<meta property="og:title" content="Build 9: Delivery, Tickets and Check-in Â· Built in the Open">
+<meta property="og:description" content="Build 9 of the ticket system: signed QR tickets, single-use staff check-in, organizer lifecycle, production hardening, and 149 passing tests.">
+<link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="assets/style.css">
 <script src="assets/main.js" defer></script>
 </head>
 <body>
+<a class="skip-link" href="#main">Skip to content</a>
 <header class="topbar">
   <a class="brand" href="index.html">Built in the Open</a>
-  <nav>
-    <a href="index.html#builds">Builds</a>
-    <a href="concepts.html">Concepts</a>
-    <a href="mistakes.html">Mistakes</a>
-    <a href="final.html">Final</a>
+  <nav aria-label="Main">
+    <ul>
+      <li><a href="index.html#builds" aria-current="true">Builds</a></li>
+      <li><a href="concepts.html">Concepts</a></li>
+      <li><a href="mistakes.html">Mistakes</a></li>
+      <li><a href="final.html">Final</a></li>
+    </ul>
   </nav>
 </header>
 
-<main class="wrap">
+<main class="wrap" id="main">
   <article class="prose">
-    <p class="badge">BUILD 9 · DELIVERY</p>
+    <p class="badge">BUILD 9 Â· DELIVERY</p>
     <h1>Delivery, Tickets and Check-in</h1>
     <p class="lede">A booking is a promise. Build 9 delivers it: a signed ticket in the buyer's hand, a scanner at the door, and a system hardened to run for real.</p>
     <p>Click any part below to open it. Inside each part you will find the real code first, then a simple explanation of what every item does.</p>
@@ -53,8 +62,8 @@
     </details>
 
     <nav class="part-nav" aria-label="Part navigation">
-      <a href="#part-1">← Part 1 start</a>
-      <a href="#part-2">Part 2: ticket.js →</a>
+      <a href="#part-1">â† Part 1 start</a>
+      <a href="#part-2">Part 2: ticket.js â†’</a>
     </nav>
 
     <details class="part-card" id="part-2">
@@ -87,8 +96,8 @@ export function parseTicket(payload, secret) {
     </details>
 
     <nav class="part-nav" aria-label="Part navigation">
-      <a href="#part-1">← Part 1: Overview</a>
-      <a href="#part-3">Part 3: Check-in →</a>
+      <a href="#part-1">â† Part 1: Overview</a>
+      <a href="#part-3">Part 3: Check-in â†’</a>
     </nav>
 
     <details class="part-card" id="part-3">
@@ -116,8 +125,8 @@ export function parseTicket(payload, secret) {
     </details>
 
     <nav class="part-nav" aria-label="Part navigation">
-      <a href="#part-2">← Part 2: ticket.js</a>
-      <a href="#part-4">Part 4: Organizer lifecycle →</a>
+      <a href="#part-2">â† Part 2: ticket.js</a>
+      <a href="#part-4">Part 4: Organizer lifecycle â†’</a>
     </nav>
 
     <details class="part-card" id="part-4">
@@ -141,8 +150,8 @@ export function parseTicket(payload, secret) {
     </details>
 
     <nav class="part-nav" aria-label="Part navigation">
-      <a href="#part-3">← Part 3: Check-in</a>
-      <a href="#part-5">Part 5: Hardening and limits →</a>
+      <a href="#part-3">â† Part 3: Check-in</a>
+      <a href="#part-5">Part 5: Hardening and limits â†’</a>
     </nav>
 
     <details class="part-card" id="part-5">
@@ -171,19 +180,19 @@ export function parseTicket(payload, secret) {
     </details>
 
     <nav class="part-nav" aria-label="Part navigation">
-      <a href="#part-4">← Part 4: Organizer lifecycle</a>
-      <a href="#part-1">Back to contents ↑</a>
+      <a href="#part-4">â† Part 4: Organizer lifecycle</a>
+      <a href="#part-1">Back to contents â†‘</a>
     </nav>
 
     <nav class="pager" aria-label="Build navigation">
-      <a href="build-08.html">← Build 8</a>
-      <a href="final.html">Final →</a>
+      <a href="build-08.html">â† Build 8</a>
+      <a href="final.html">Final â†’</a>
     </nav>
   </article>
 </main>
 
 <footer>
-  <span>Built in the Open · A capstone learning site</span>
+  <span>Built in the Open Â· A capstone learning site</span>
   <span>Plain HTML, CSS, and JavaScript. No trackers. No frameworks.</span>
 </footer>
 </body>

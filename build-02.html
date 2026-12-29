@@ -1,29 +1,38 @@
-<!DOCTYPE html>
+﻿<!DOCTYPE html>
 <html lang="en">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:[STRIPPED] base-uri 'self'; form-action 'self'">
 <meta name="referrer" content="no-referrer">
-<title>Build 2: Search, Sorting, and Queues · Built in the Open</title>
+<title>Build 2: Search, Sorting, and Queues Â· Built in the Open</title>
 <meta name="description" content="Build 2 of the ticket system: event search and filtering, merge sort, a linked-list waitlist queue, lookup benchmarks, and quality tests.">
+<meta name="theme-color" content="#FAF7F2">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Built in the Open">
+<meta property="og:title" content="Build 2: Search, Sorting, and Queues Â· Built in the Open">
+<meta property="og:description" content="Build 2 of the ticket system: event search and filtering, merge sort, a linked-list waitlist queue, lookup benchmarks, and quality tests.">
+<link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="assets/style.css">
 <script src="assets/main.js" defer></script>
 </head>
 <body>
+<a class="skip-link" href="#main">Skip to content</a>
 <header class="topbar">
   <a class="brand" href="index.html">Built in the Open</a>
-  <nav>
-    <a href="index.html#builds">Builds</a>
-    <a href="concepts.html">Concepts</a>
-    <a href="mistakes.html">Mistakes</a>
-    <a href="final.html">Final</a>
+  <nav aria-label="Main">
+    <ul>
+      <li><a href="index.html#builds" aria-current="true">Builds</a></li>
+      <li><a href="concepts.html">Concepts</a></li>
+      <li><a href="mistakes.html">Mistakes</a></li>
+      <li><a href="final.html">Final</a></li>
+    </ul>
   </nav>
 </header>
 
-<main class="wrap">
+<main class="wrap" id="main">
   <article class="prose">
-    <p class="badge">BUILD 2 · QUALITY</p>
+    <p class="badge">BUILD 2 Â· QUALITY</p>
     <h1>Search, Sorting, and Queues</h1>
     <p class="lede">Build 1 made the rules. Build 2 makes finding things fast, ordering them fairly, and proving the rules hold under test.</p>
     <p>Click any part below to open it. Inside each part you will find the real code first, then a simple explanation of what every item does.</p>
@@ -53,8 +62,8 @@
     </details>
 
     <nav class="part-nav" aria-label="Part navigation">
-      <a href="#part-1">← Part 1 start</a>
-      <a href="#part-2">Part 2: filterEvents →</a>
+      <a href="#part-1">â† Part 1 start</a>
+      <a href="#part-2">Part 2: filterEvents â†’</a>
     </nav>
 
     <details class="part-card" id="part-2">
@@ -130,8 +139,8 @@ export function searchEvents(summaries, criteria = {}) {
     </details>
 
     <nav class="part-nav" aria-label="Part navigation">
-      <a href="#part-1">← Part 1: Overview</a>
-      <a href="#part-3">Part 3: mergeSort →</a>
+      <a href="#part-1">â† Part 1: Overview</a>
+      <a href="#part-3">Part 3: mergeSort â†’</a>
     </nav>
 
     <details class="part-card" id="part-3">
@@ -167,8 +176,8 @@ return mergeSort(events, (a, b) =&gt; new Date(a.date) - new Date(b.date));
     </details>
 
     <nav class="part-nav" aria-label="Part navigation">
-      <a href="#part-2">← Part 2: filterEvents</a>
-      <a href="#part-4">Part 4: waitlistQueue →</a>
+      <a href="#part-2">â† Part 2: filterEvents</a>
+      <a href="#part-4">Part 4: waitlistQueue â†’</a>
     </nav>
 
     <details class="part-card" id="part-4">
@@ -226,8 +235,8 @@ export class waitlistQueue {
     </details>
 
     <nav class="part-nav" aria-label="Part navigation">
-      <a href="#part-3">← Part 3: mergeSort</a>
-      <a href="#part-5">Part 5: Benchmarks and tests →</a>
+      <a href="#part-3">â† Part 3: mergeSort</a>
+      <a href="#part-5">Part 5: Benchmarks and tests â†’</a>
     </nav>
 
     <details class="part-card" id="part-5">
@@ -265,19 +274,19 @@ console.timeEnd("Array.find O(n)");</code></pre>
     </details>
 
     <nav class="part-nav" aria-label="Part navigation">
-      <a href="#part-4">← Part 4: waitlistQueue</a>
-      <a href="#part-1">Back to contents ↑</a>
+      <a href="#part-4">â† Part 4: waitlistQueue</a>
+      <a href="#part-1">Back to contents â†‘</a>
     </nav>
 
     <nav class="pager" aria-label="Build navigation">
-      <a href="build-01.html">← Build 1</a>
-      <a href="build-03.html">Build 3 →</a>
+      <a href="build-01.html">â† Build 1</a>
+      <a href="build-03.html">Build 3 â†’</a>
     </nav>
   </article>
 </main>
 
 <footer>
-  <span>Built in the Open · A capstone learning site</span>
+  <span>Built in the Open Â· A capstone learning site</span>
   <span>Plain HTML, CSS, and JavaScript. No trackers. No frameworks.</span>
 </footer>
 </body>

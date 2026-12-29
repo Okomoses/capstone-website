@@ -1,29 +1,38 @@
-<!DOCTYPE html>
+﻿<!DOCTYPE html>
 <html lang="en">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:[STRIPPED] base-uri 'self'; form-action 'self'">
 <meta name="referrer" content="no-referrer">
-<title>Build 5: SQLite and the Oversell Fix · Built in the Open</title>
+<title>Build 5: SQLite and the Oversell Fix Â· Built in the Open</title>
 <meta name="description" content="Build 5 of the ticket system: SQLite persistence behind the same repository interface, schema constraints, and the atomic update that stopped 50 buyers taking 1 seat.">
+<meta name="theme-color" content="#FAF7F2">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Built in the Open">
+<meta property="og:title" content="Build 5: SQLite and the Oversell Fix Â· Built in the Open">
+<meta property="og:description" content="Build 5 of the ticket system: SQLite persistence behind the same repository interface, schema constraints, and the atomic update that stopped 50 buyers taking 1 seat.">
+<link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="assets/style.css">
 <script src="assets/main.js" defer></script>
 </head>
 <body>
+<a class="skip-link" href="#main">Skip to content</a>
 <header class="topbar">
   <a class="brand" href="index.html">Built in the Open</a>
-  <nav>
-    <a href="index.html#builds">Builds</a>
-    <a href="concepts.html">Concepts</a>
-    <a href="mistakes.html">Mistakes</a>
-    <a href="final.html">Final</a>
+  <nav aria-label="Main">
+    <ul>
+      <li><a href="index.html#builds" aria-current="true">Builds</a></li>
+      <li><a href="concepts.html">Concepts</a></li>
+      <li><a href="mistakes.html">Mistakes</a></li>
+      <li><a href="final.html">Final</a></li>
+    </ul>
   </nav>
 </header>
 
-<main class="wrap">
+<main class="wrap" id="main">
   <article class="prose">
-    <p class="badge">BUILD 5 · STORAGE</p>
+    <p class="badge">BUILD 5 Â· STORAGE</p>
     <h1>SQLite and the Oversell Fix</h1>
     <p class="lede">Memory forgets on restart, and checking seats before taking them lets fifty buyers win one seat. Build 5 fixes both: real persistence, and one atomic update.</p>
     <p>Click any part below to open it. Inside each part you will find the real code first, then a simple explanation of what every item does.</p>
@@ -53,8 +62,8 @@
     </details>
 
     <nav class="part-nav" aria-label="Part navigation">
-      <a href="#part-1">← Part 1 start</a>
-      <a href="#part-2">Part 2: schema.sql →</a>
+      <a href="#part-1">â† Part 1 start</a>
+      <a href="#part-2">Part 2: schema.sql â†’</a>
     </nav>
 
     <details class="part-card" id="part-2">
@@ -92,8 +101,8 @@ CREATE TABLE IF NOT EXISTS bookings (
     </details>
 
     <nav class="part-nav" aria-label="Part navigation">
-      <a href="#part-1">← Part 1: Overview</a>
-      <a href="#part-3">Part 3: The race →</a>
+      <a href="#part-1">â† Part 1: Overview</a>
+      <a href="#part-3">Part 3: The race â†’</a>
     </nav>
 
     <details class="part-card" id="part-3">
@@ -110,8 +119,8 @@ CREATE TABLE IF NOT EXISTS bookings (
     </details>
 
     <nav class="part-nav" aria-label="Part navigation">
-      <a href="#part-2">← Part 2: schema.sql</a>
-      <a href="#part-4">Part 4: The atomic fix →</a>
+      <a href="#part-2">â† Part 2: schema.sql</a>
+      <a href="#part-4">Part 4: The atomic fix â†’</a>
     </nav>
 
     <details class="part-card" id="part-4">
@@ -136,8 +145,8 @@ async releaseSeats(tierId, qty) {
     </details>
 
     <nav class="part-nav" aria-label="Part navigation">
-      <a href="#part-3">← Part 3: The race</a>
-      <a href="#part-5">Part 5: Proof and limits →</a>
+      <a href="#part-3">â† Part 3: The race</a>
+      <a href="#part-5">Part 5: Proof and limits â†’</a>
     </nav>
 
     <details class="part-card" id="part-5">
@@ -171,19 +180,19 @@ async releaseSeats(tierId, qty) {
     </details>
 
     <nav class="part-nav" aria-label="Part navigation">
-      <a href="#part-4">← Part 4: The atomic fix</a>
-      <a href="#part-1">Back to contents ↑</a>
+      <a href="#part-4">â† Part 4: The atomic fix</a>
+      <a href="#part-1">Back to contents â†‘</a>
     </nav>
 
     <nav class="pager" aria-label="Build navigation">
-      <a href="build-04.html">← Build 4</a>
-      <a href="build-06.html">Build 6 →</a>
+      <a href="build-04.html">â† Build 4</a>
+      <a href="build-06.html">Build 6 â†’</a>
     </nav>
   </article>
 </main>
 
 <footer>
-  <span>Built in the Open · A capstone learning site</span>
+  <span>Built in the Open Â· A capstone learning site</span>
   <span>Plain HTML, CSS, and JavaScript. No trackers. No frameworks.</span>
 </footer>
 </body>

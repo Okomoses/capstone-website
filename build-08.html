@@ -1,29 +1,38 @@
-<!DOCTYPE html>
+﻿<!DOCTYPE html>
 <html lang="en">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:[STRIPPED] base-uri 'self'; form-action 'self'">
 <meta name="referrer" content="no-referrer">
-<title>Build 8: Time, Holds and Waitlists · Built in the Open</title>
+<title>Build 8: Time, Holds and Waitlists Â· Built in the Open</title>
 <meta name="description" content="Build 8 of the ticket system: 10-minute booking holds, 5-minute waitlist offers, refund windows, lazy expiry, and an injectable clock for testing time.">
+<meta name="theme-color" content="#FAF7F2">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Built in the Open">
+<meta property="og:title" content="Build 8: Time, Holds and Waitlists Â· Built in the Open">
+<meta property="og:description" content="Build 8 of the ticket system: 10-minute booking holds, 5-minute waitlist offers, refund windows, lazy expiry, and an injectable clock for testing time.">
+<link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="assets/style.css">
 <script src="assets/main.js" defer></script>
 </head>
 <body>
+<a class="skip-link" href="#main">Skip to content</a>
 <header class="topbar">
   <a class="brand" href="index.html">Built in the Open</a>
-  <nav>
-    <a href="index.html#builds">Builds</a>
-    <a href="concepts.html">Concepts</a>
-    <a href="mistakes.html">Mistakes</a>
-    <a href="final.html">Final</a>
+  <nav aria-label="Main">
+    <ul>
+      <li><a href="index.html#builds" aria-current="true">Builds</a></li>
+      <li><a href="concepts.html">Concepts</a></li>
+      <li><a href="mistakes.html">Mistakes</a></li>
+      <li><a href="final.html">Final</a></li>
+    </ul>
   </nav>
 </header>
 
-<main class="wrap">
+<main class="wrap" id="main">
   <article class="prose">
-    <p class="badge">BUILD 8 · TIME</p>
+    <p class="badge">BUILD 8 Â· TIME</p>
     <h1>Time, Holds and Waitlists</h1>
     <p class="lede">Seats are scarce and people hesitate. Build 8 makes hesitation fair: holds expire, offers expire, refunds shrink as the event approaches.</p>
     <p>Click any part below to open it. Inside each part you will find the real code first, then a simple explanation of what every item does.</p>
@@ -63,8 +72,8 @@ export const systemClock = { now: () =&gt; new Date(), nowMs: () =&gt; Date.now(
     </details>
 
     <nav class="part-nav" aria-label="Part navigation">
-      <a href="#part-1">← Part 1 start</a>
-      <a href="#part-2">Part 2: The hold →</a>
+      <a href="#part-1">â† Part 1 start</a>
+      <a href="#part-2">Part 2: The hold â†’</a>
     </nav>
 
     <details class="part-card" id="part-2">
@@ -92,8 +101,8 @@ export const systemClock = { now: () =&gt; new Date(), nowMs: () =&gt; Date.now(
     </details>
 
     <nav class="part-nav" aria-label="Part navigation">
-      <a href="#part-1">← Part 1: Overview</a>
-      <a href="#part-3">Part 3: Waitlist →</a>
+      <a href="#part-1">â† Part 1: Overview</a>
+      <a href="#part-3">Part 3: Waitlist â†’</a>
     </nav>
 
     <details class="part-card" id="part-3">
@@ -131,8 +140,8 @@ export const systemClock = { now: () =&gt; new Date(), nowMs: () =&gt; Date.now(
     </details>
 
     <nav class="part-nav" aria-label="Part navigation">
-      <a href="#part-2">← Part 2: The hold</a>
-      <a href="#part-4">Part 4: Refunds →</a>
+      <a href="#part-2">â† Part 2: The hold</a>
+      <a href="#part-4">Part 4: Refunds â†’</a>
     </nav>
 
     <details class="part-card" id="part-4">
@@ -160,8 +169,8 @@ export function calculateRefund({ amountCents, startsAt, now }) {
     </details>
 
     <nav class="part-nav" aria-label="Part navigation">
-      <a href="#part-3">← Part 3: Waitlist</a>
-      <a href="#part-5">Part 5: Testing and limits →</a>
+      <a href="#part-3">â† Part 3: Waitlist</a>
+      <a href="#part-5">Part 5: Testing and limits â†’</a>
     </nav>
 
     <details class="part-card" id="part-5">
@@ -180,19 +189,19 @@ export function calculateRefund({ amountCents, startsAt, now }) {
     </details>
 
     <nav class="part-nav" aria-label="Part navigation">
-      <a href="#part-4">← Part 4: Refunds</a>
-      <a href="#part-1">Back to contents ↑</a>
+      <a href="#part-4">â† Part 4: Refunds</a>
+      <a href="#part-1">Back to contents â†‘</a>
     </nav>
 
     <nav class="pager" aria-label="Build navigation">
-      <a href="build-07.html">← Build 7</a>
-      <a href="build-09.html">Build 9 →</a>
+      <a href="build-07.html">â† Build 7</a>
+      <a href="build-09.html">Build 9 â†’</a>
     </nav>
   </article>
 </main>
 
 <footer>
-  <span>Built in the Open · A capstone learning site</span>
+  <span>Built in the Open Â· A capstone learning site</span>
   <span>Plain HTML, CSS, and JavaScript. No trackers. No frameworks.</span>
 </footer>
 </body>

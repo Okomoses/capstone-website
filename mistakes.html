@@ -1,27 +1,36 @@
-<!DOCTYPE html>
+﻿<!DOCTYPE html>
 <html lang="en">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:[STRIPPED] base-uri 'self'; form-action 'self'">
 <meta name="referrer" content="no-referrer">
-<title>Mistakes · Built in the Open</title>
+<title>Mistakes Â· Built in the Open</title>
 <meta name="description" content="The real mistakes made building the ticket system: the oversell race, the lying mock, claim-based identity, unpersisted fields, and what each one taught.">
+<meta name="theme-color" content="#FAF7F2">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Built in the Open">
+<meta property="og:title" content="Mistakes Â· Built in the Open">
+<meta property="og:description" content="The real mistakes made building the ticket system: the oversell race, the lying mock, claim-based identity, unpersisted fields, and what each one taught.">
+<link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="assets/style.css">
 <script src="assets/main.js" defer></script>
 </head>
 <body>
+<a class="skip-link" href="#main">Skip to content</a>
 <header class="topbar">
   <a class="brand" href="index.html">Built in the Open</a>
-  <nav>
-    <a href="index.html#builds">Builds</a>
-    <a href="concepts.html">Concepts</a>
-    <a href="mistakes.html">Mistakes</a>
-    <a href="final.html">Final</a>
+  <nav aria-label="Main">
+    <ul>
+      <li><a href="index.html#builds">Builds</a></li>
+      <li><a href="concepts.html">Concepts</a></li>
+      <li><a href="mistakes.html" aria-current="page">Mistakes</a></li>
+      <li><a href="final.html">Final</a></li>
+    </ul>
   </nav>
 </header>
 
-<main class="wrap">
+<main class="wrap" id="main">
   <article class="prose">
     <p class="badge">MISTAKES</p>
     <h1>Mistakes, Kept on the Record</h1>
@@ -53,8 +62,8 @@
     </details>
 
     <nav class="part-nav" aria-label="Part navigation">
-      <a href="#part-1">← Part 1 start</a>
-      <a href="#part-2">Part 2: The lying frontend →</a>
+      <a href="#part-1">â† Part 1 start</a>
+      <a href="#part-2">Part 2: The lying frontend â†’</a>
     </nav>
 
     <details class="part-card" id="part-2">
@@ -71,8 +80,8 @@
     </details>
 
     <nav class="part-nav" aria-label="Part navigation">
-      <a href="#part-1">← Part 1: Oversell</a>
-      <a href="#part-3">Part 3: Identity by claim →</a>
+      <a href="#part-1">â† Part 1: Oversell</a>
+      <a href="#part-3">Part 3: Identity by claim â†’</a>
     </nav>
 
     <details class="part-card" id="part-3">
@@ -89,8 +98,8 @@
     </details>
 
     <nav class="part-nav" aria-label="Part navigation">
-      <a href="#part-2">← Part 2: The lying frontend</a>
-      <a href="#part-4">Part 4: Vanishing fields →</a>
+      <a href="#part-2">â† Part 2: The lying frontend</a>
+      <a href="#part-4">Part 4: Vanishing fields â†’</a>
     </nav>
 
     <details class="part-card" id="part-4">
@@ -107,8 +116,8 @@
     </details>
 
     <nav class="part-nav" aria-label="Part navigation">
-      <a href="#part-3">← Part 3: Identity by claim</a>
-      <a href="#part-5">Part 5: Admitted weaknesses →</a>
+      <a href="#part-3">â† Part 3: Identity by claim</a>
+      <a href="#part-5">Part 5: Admitted weaknesses â†’</a>
     </details>
 
     <details class="part-card" id="part-5">
@@ -125,19 +134,19 @@
     </details>
 
     <nav class="part-nav" aria-label="Part navigation">
-      <a href="#part-4">← Part 4: Vanishing fields</a>
-      <a href="#part-1">Back to contents ↑</a>
+      <a href="#part-4">â† Part 4: Vanishing fields</a>
+      <a href="#part-1">Back to contents â†‘</a>
     </nav>
 
     <nav class="pager" aria-label="Page navigation">
-      <a href="concepts.html">← Concepts</a>
-      <a href="final.html">Final →</a>
+      <a href="concepts.html">â† Concepts</a>
+      <a href="final.html">Final â†’</a>
     </nav>
   </article>
 </main>
 
 <footer>
-  <span>Built in the Open · A capstone learning site</span>
+  <span>Built in the Open Â· A capstone learning site</span>
   <span>Plain HTML, CSS, and JavaScript. No trackers. No frameworks.</span>
 </footer>
 </body>

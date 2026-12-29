@@ -5,23 +5,32 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:[STRIPPED] base-uri 'self'; form-action 'self'">
 <meta name="referrer" content="no-referrer">
-<title>Capstone Website</title>
+<title>The Ticket System, Built in the Open</title>
 <meta name="description" content="Nine builds. Real code. Real mistakes. Real proof. A capstone learning website for students, markers, and the public.">
+<meta name="theme-color" content="#FAF7F2">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Built in the Open">
+<meta property="og:title" content="The Ticket System, Built in the Open">
+<meta property="og:description" content="Nine builds. Real code. Real mistakes. Real proof. A capstone learning website for students, markers, and the public.">
+<link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="assets/style.css">
 <script src="assets/main.js" defer></script>
 </head>
 <body>
+<a class="skip-link" href="#main">Skip to content</a>
 <header class="topbar">
   <a class="brand" href="index.html">Built in the Open</a>
-  <nav>
-    <a href="#builds">Builds</a>
-    <a href="concepts.html">Concepts</a>
-    <a href="mistakes.html">Mistakes</a>
-    <a href="final.html">Final</a>
+  <nav aria-label="Main">
+    <ul>
+      <li><a href="#builds">Builds</a></li>
+      <li><a href="concepts.html">Concepts</a></li>
+      <li><a href="mistakes.html">Mistakes</a></li>
+      <li><a href="final.html">Final</a></li>
+    </ul>
   </nav>
 </header>
 
-<main class="wrap">
+<main class="wrap" id="main">
   <p class="badge">A CAPSTONE LEARNING SITE</p>
   <h1>The Ticket System,<br>Built in the Open</h1>
   <p class="lede">Nine builds. Real code. Real mistakes. Real proof.
@@ -52,7 +61,6 @@
   <p class="lede">Each build added one layer of the system and one layer of understanding. Read in order, or jump to the proof you need.</p>
 
   <section class="builds" aria-label="The nine builds">
-
     <article class="card">
       <p class="meta">Build 1 · Domain</p>
       <span class="status done">READY</span>
@@ -124,7 +132,6 @@
       <p>Signed ticket tokens rendered as QR codes, staff check-in, rate limits, and security headers.</p>
       <p><a href="build-09.html">Read Build 9</a></p>
     </article>
-
   </section>
 </main>
 

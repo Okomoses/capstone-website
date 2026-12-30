@@ -5,12 +5,12 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:[STRIPPED] base-uri 'self'; form-action 'self'">
 <meta name="referrer" content="no-referrer">
-<title>Build 3: The Booking State Machine Â· Built in the Open</title>
+<title>Build 3: The Booking State Machine · Built in the Open</title>
 <meta name="description" content="Build 3 of the ticket system: the booking lifecycle state machine, legal transitions, final states, and the refund policy with tested boundaries.">
 <meta name="theme-color" content="#FAF7F2">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="Built in the Open">
-<meta property="og:title" content="Build 3: The Booking State Machine Â· Built in the Open">
+<meta property="og:title" content="Build 3: The Booking State Machine · Built in the Open">
 <meta property="og:description" content="Build 3 of the ticket system: the booking lifecycle state machine, legal transitions, final states, and the refund policy with tested boundaries.">
 <link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="assets/style.css">
@@ -32,7 +32,7 @@
 
 <main class="wrap" id="main">
   <article class="prose">
-    <p class="badge">BUILD 3 Â· RULES</p>
+    <p class="badge">BUILD 3 · RULES</p>
     <h1>The Booking State Machine</h1>
     <p class="lede">A booking has a life: pending, paid, then checked in, refunded, or cancelled. Build 3 writes that life as law, and refuses every other move.</p>
     <p>Click any part below to open it. Inside each part you will find the real code first, then a simple explanation of what every item does.</p>
@@ -62,8 +62,8 @@
     </details>
 
     <nav class="part-nav" aria-label="Part navigation">
-      <a href="#part-1">â† Part 1 start</a>
-      <a href="#part-2">Part 2: TRANSITIONS â†’</a>
+      <a href="#part-1">← Part 1 start</a>
+      <a href="#part-2">Part 2: TRANSITIONS →</a>
     </nav>
 
     <details class="part-card" id="part-2">
@@ -91,8 +91,8 @@ const TRANSITIONS = {
     </details>
 
     <nav class="part-nav" aria-label="Part navigation">
-      <a href="#part-1">â† Part 1: Overview</a>
-      <a href="#part-3">Part 3: The guards â†’</a>
+      <a href="#part-1">← Part 1: Overview</a>
+      <a href="#part-3">Part 3: The guards →</a>
     </nav>
 
     <details class="part-card" id="part-3">
@@ -119,8 +119,8 @@ throw new DomainError("INVALID_TRANSITION", `Cannot move booking from ${from} to
     </details>
 
     <nav class="part-nav" aria-label="Part navigation">
-      <a href="#part-2">â† Part 2: TRANSITIONS</a>
-      <a href="#part-4">Part 4: calculateRefund â†’</a>
+      <a href="#part-2">← Part 2: TRANSITIONS</a>
+      <a href="#part-4">Part 4: calculateRefund →</a>
     </nav>
 
     <details class="part-card" id="part-4">
@@ -150,8 +150,8 @@ export function calculateRefund({ amountCents, startsAt, now }) {
     </details>
 
     <nav class="part-nav" aria-label="Part navigation">
-      <a href="#part-3">â† Part 3: The guards</a>
-      <a href="#part-5">Part 5: Tests and proof â†’</a>
+      <a href="#part-3">← Part 3: The guards</a>
+      <a href="#part-5">Part 5: Tests and proof →</a>
     </nav>
 
     <details class="part-card" id="part-5">
@@ -195,19 +195,19 @@ const isAllowed = ALLOWED.some(([a, b]) =&gt; a === from &amp;&amp; b === to);
     </details>
 
     <nav class="part-nav" aria-label="Part navigation">
-      <a href="#part-4">â† Part 4: calculateRefund</a>
-      <a href="#part-1">Back to contents â†‘</a>
+      <a href="#part-4">← Part 4: calculateRefund</a>
+      <a href="#part-1">Back to contents ↑</a>
     </nav>
 
     <nav class="pager" aria-label="Build navigation">
-      <a href="build-02.html">â† Build 2</a>
-      <a href="build-04.html">Build 4 â†’</a>
+      <a href="build-02.html">← Build 2</a>
+      <a href="build-04.html">Build 4 →</a>
     </nav>
   </article>
 </main>
 
 <footer>
-  <span>Built in the Open Â· A capstone learning site</span>
+  <span>Built in the Open · A capstone learning site</span>
   <span>Plain HTML, CSS, and JavaScript. No trackers. No frameworks.</span>
 </footer>
 </body>

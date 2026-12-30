@@ -5,12 +5,12 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:[STRIPPED] base-uri 'self'; form-action 'self'">
 <meta name="referrer" content="no-referrer">
-<title>Build 4: The REST API Â· Built in the Open</title>
+<title>Build 4: The REST API · Built in the Open</title>
 <meta name="description" content="Build 4 of the ticket system: a hand-written router, thin HTTP routes, services, an in-memory repository, JSON errors, and the date field bug.">
 <meta name="theme-color" content="#FAF7F2">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="Built in the Open">
-<meta property="og:title" content="Build 4: The REST API Â· Built in the Open">
+<meta property="og:title" content="Build 4: The REST API · Built in the Open">
 <meta property="og:description" content="Build 4 of the ticket system: a hand-written router, thin HTTP routes, services, an in-memory repository, JSON errors, and the date field bug.">
 <link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="assets/style.css">
@@ -32,7 +32,7 @@
 
 <main class="wrap" id="main">
   <article class="prose">
-    <p class="badge">BUILD 4 Â· INTERFACE</p>
+    <p class="badge">BUILD 4 · INTERFACE</p>
     <h1>The REST API</h1>
     <p class="lede">Builds 1 to 3 made rules. Build 4 lets the outside world use them: HTTP requests in, JSON out, status codes that tell the truth.</p>
     <p>Click any part below to open it. Inside each part you will find the real code first, then a simple explanation of what every item does.</p>
@@ -62,8 +62,8 @@
     </details>
 
     <nav class="part-nav" aria-label="Part navigation">
-      <a href="#part-1">â† Part 1 start</a>
-      <a href="#part-2">Part 2: Router â†’</a>
+      <a href="#part-1">← Part 1 start</a>
+      <a href="#part-2">Part 2: Router →</a>
     </nav>
 
     <details class="part-card" id="part-2">
@@ -112,8 +112,8 @@ return null;
     </details>
 
     <nav class="part-nav" aria-label="Part navigation">
-      <a href="#part-1">â† Part 1: Overview</a>
-      <a href="#part-3">Part 3: Thin routes â†’</a>
+      <a href="#part-1">← Part 1: Overview</a>
+      <a href="#part-3">Part 3: Thin routes →</a>
     </nav>
 
     <details class="part-card" id="part-3">
@@ -153,8 +153,8 @@ return sendJson(res, 200, withTicket(booking));
     </details>
 
     <nav class="part-nav" aria-label="Part navigation">
-      <a href="#part-2">â† Part 2: Router</a>
-      <a href="#part-4">Part 4: Errors and the bug â†’</a>
+      <a href="#part-2">← Part 2: Router</a>
+      <a href="#part-4">Part 4: Errors and the bug →</a>
     </nav>
 
     <details class="part-card" id="part-4">
@@ -184,8 +184,8 @@ export const conflict =(code, message) =&gt; new AppError(409, code, message);</
     </details>
 
     <nav class="part-nav" aria-label="Part navigation">
-      <a href="#part-3">â† Part 3: Thin routes</a>
-      <a href="#part-5">Part 5: Repository and tests â†’</a>
+      <a href="#part-3">← Part 3: Thin routes</a>
+      <a href="#part-5">Part 5: Repository and tests →</a>
     </nav>
 
     <details class="part-card" id="part-5">
@@ -227,19 +227,19 @@ async getBookingByReference(reference) {
     </details>
 
     <nav class="part-nav" aria-label="Part navigation">
-      <a href="#part-4">â† Part 4: Errors and the bug</a>
-      <a href="#part-1">Back to contents â†‘</a>
+      <a href="#part-4">← Part 4: Errors and the bug</a>
+      <a href="#part-1">Back to contents ↑</a>
     </nav>
 
     <nav class="pager" aria-label="Build navigation">
-      <a href="build-03.html">â† Build 3</a>
-      <a href="build-05.html">Build 5 â†’</a>
+      <a href="build-03.html">← Build 3</a>
+      <a href="build-05.html">Build 5 →</a>
     </nav>
   </article>
 </main>
 
 <footer>
-  <span>Built in the Open Â· A capstone learning site</span>
+  <span>Built in the Open · A capstone learning site</span>
   <span>Plain HTML, CSS, and JavaScript. No trackers. No frameworks.</span>
 </footer>
 </body>

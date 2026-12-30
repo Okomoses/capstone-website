@@ -1,4 +1,4 @@
-// Capstone Website behaviour.
+﻿// Capstone Website behaviour.
 // Small, dependency-free, and honest: every feature degrades gracefully.
 
 (function () {
@@ -53,7 +53,7 @@ function openPartFromHash() {
   if (!id) return;
   const target = document.getElementById(id);
   if (target && target.tagName === "DETAILS") {
-    document.querySelectorAll("details.part-card").forEach(function (card) {
+    document.querySelectorAll("details.part-card, details.build-card").forEach(function (card) {
       card.open = card === target;
     });
   }
@@ -62,3 +62,13 @@ function openPartFromHash() {
 window.addEventListener("hashchange", openPartFromHash);
 // Deliberately NOT called on page load:
 // content must remain hidden until the reader clicks.
+// One build card open at a time, same discipline as parts.
+document.querySelectorAll("details.build-card").forEach(function (card) {
+  card.addEventListener("toggle", function () {
+    if (card.open) {
+      document.querySelectorAll("details.build-card").forEach(function (other) {
+        if (other !== card) other.open = false;
+      });
+    }
+  });
+});

@@ -437,3 +437,56 @@ main.wrap {
     padding: 1rem 0 0;
   }
 }
+
+/* Build cards: closed until clicked */
+.build-card summary {
+  cursor: pointer;
+  list-style: none;
+}
+.build-card summary::-webkit-details-marker {
+  display: none;
+}
+.build-card summary::after {
+  content: "Open +";
+  display: inline-block;
+  margin-top: 0.6rem;
+  color: var(--accent);
+  font-weight: 600;
+}
+.build-card[open] summary::after {
+  content: "Close -";
+}
+.build-card summary:focus-visible {
+  outline: 3px solid var(--gold);
+  outline-offset: 2px;
+}
+.card-actions {
+  display: flex;
+  gap: 1.2rem;
+  flex-wrap: wrap;
+}
+
+/* Static footer: content flows underneath */
+footer {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 10;
+  background: rgba(250, 247, 242, 0.96);
+  padding: 0.7rem 1.4rem;
+}
+body {
+  padding-bottom: 4.5rem;
+}
+@media print {
+  footer {
+    position: static;
+  }
+  body {
+    padding-bottom: 0;
+  }
+}
+html {
+  scroll-padding-bottom: 5rem;
+}

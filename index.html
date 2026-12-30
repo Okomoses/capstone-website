@@ -25,7 +25,7 @@
       <li><a href="#builds">Builds</a></li>
       <li><a href="concepts.html">Concepts</a></li>
       <li><a href="mistakes.html">Mistakes</a></li>
-      <li><a href="final.html">Final</a></li>
+      <li><a href="final.html">Final</a></li><li><a href="http://localhost:3000/signup.html">Sign up</a></li><li><a href="http://localhost:3000/login.html">Log in</a></li>
     </ul>
   </nav>
 </header>
@@ -61,77 +61,95 @@
   <p class="lede">Each build added one layer of the system and one layer of understanding. Read in order, or jump to the proof you need.</p>
 
   <section class="builds" aria-label="The nine builds">
-    <article class="card">
-      <p class="meta">Build 1 · Domain</p>
-      <span class="status done">READY</span>
-      <h3>The Domain Core</h3>
+    <details class="card build-card" id="build-1">
+      <summary>
+        <p class="meta">Build 1 · Domain</p>
+        <span class="status done">READY</span>
+        <h3>The Domain Core</h3>
+      </summary>
       <p>Events, tiers, bookings, and waitlists as plain JavaScript rules that refuse to lie. Errors, secure IDs, and the oversell rule.</p>
-      <p><a href="build-01.html">Read Build 1</a></p>
-    </article>
+      <p class="card-actions"><a href="build-01.html">Read Build 1</a> <a href="#build-2">Next: Build 2</a></p>
+    </details>
 
-    <article class="card">
-      <p class="meta">Build 2 · Quality</p>
-      <span class="status done">READY</span>
-      <h3>Search, Sorting, and Queues</h3>
+    <details class="card build-card" id="build-2">
+      <summary>
+        <p class="meta">Build 2 · Quality</p>
+        <span class="status done">READY</span>
+        <h3>Search, Sorting, and Queues</h3>
+      </summary>
       <p>Finding events fast and fairly: filtering, merge sort by date, and a real queue behind the waitlist.</p>
-      <p><a href="build-02.html">Read Build 2</a></p>
-    </article>
+      <p class="card-actions"><a href="build-02.html">Read Build 2</a> <a href="#build-3">Next: Build 3</a></p>
+    </details>
 
-    <article class="card">
-      <p class="meta">Build 3 · Rules</p>
-      <span class="status done">READY</span>
-      <h3>The Booking State Machine</h3>
+    <details class="card build-card" id="build-3">
+      <summary>
+        <p class="meta">Build 3 · Rules</p>
+        <span class="status done">READY</span>
+        <h3>The Booking State Machine</h3>
+      </summary>
       <p>Pending, paid, cancelled, refunded, checked in. The lifecycle law that no booking may break.</p>
-      <p><a href="build-03.html">Read Build 3</a></p>
-    </article>
+      <p class="card-actions"><a href="build-03.html">Read Build 3</a> <a href="#build-4">Next: Build 4</a></p>
+    </details>
 
-    <article class="card">
-      <p class="meta">Build 4 · Interface</p>
-      <span class="status done">READY</span>
-      <h3>The REST API</h3>
+    <details class="card build-card" id="build-4">
+      <summary>
+        <p class="meta">Build 4 · Interface</p>
+        <span class="status done">READY</span>
+        <h3>The REST API</h3>
+      </summary>
       <p>The domain rules exposed over HTTP: routes in, JSON out, status codes that tell the truth.</p>
-      <p><a href="build-04.html">Read Build 4</a></p>
-    </article>
+      <p class="card-actions"><a href="build-04.html">Read Build 4</a> <a href="#build-5">Next: Build 5</a></p>
+    </details>
 
-    <article class="card">
-      <p class="meta">Build 5 · Storage</p>
-      <span class="status done">READY</span>
-      <h3>SQLite and the Oversell Fix</h3>
+    <details class="card build-card" id="build-5">
+      <summary>
+        <p class="meta">Build 5 · Storage</p>
+        <span class="status done">READY</span>
+        <h3>SQLite and the Oversell Fix</h3>
+      </summary>
       <p>Real persistence, and the race where 50 buyers took 1 seat, fixed with one atomic update.</p>
-      <p><a href="build-05.html">Read Build 5</a></p>
-    </article>
+      <p class="card-actions"><a href="build-05.html">Read Build 5</a> <a href="#build-6">Next: Build 6</a></p>
+    </details>
 
-    <article class="card">
-      <p class="meta">Build 6 · Frontend</p>
-      <span class="status done">READY</span>
-      <h3>Wired to the Real API</h3>
+    <details class="card build-card" id="build-6">
+      <summary>
+        <p class="meta">Build 6 · Frontend</p>
+        <span class="status done">READY</span>
+        <h3>Wired to the Real API</h3>
+      </summary>
       <p>Vanilla JavaScript pages talking to the live backend, after the mock data was caught lying.</p>
-      <p><a href="build-06.html">Read Build 6</a></p>
-    </article>
+      <p class="card-actions"><a href="build-06.html">Read Build 6</a> <a href="#build-7">Next: Build 7</a></p>
+    </details>
 
-    <article class="card">
-      <p class="meta">Build 7 · Trust</p>
-      <span class="status done">READY</span>
-      <h3>Auth and Roles</h3>
+    <details class="card build-card" id="build-7">
+      <summary>
+        <p class="meta">Build 7 · Trust</p>
+        <span class="status done">READY</span>
+        <h3>Auth and Roles</h3>
+      </summary>
       <p>Attendees, organizers, and staff. Only organizers create events, and bookings stay private to their owner.</p>
-      <p><a href="build-07.html">Read Build 7</a></p>
-    </article>
+      <p class="card-actions"><a href="build-07.html">Read Build 7</a> <a href="#build-8">Next: Build 8</a></p>
+    </details>
 
-    <article class="card">
-      <p class="meta">Build 8 · Time</p>
-      <span class="status done">READY</span>
-      <h3>Holds, Expiry, and Waitlist Offers</h3>
+    <details class="card build-card" id="build-8">
+      <summary>
+        <p class="meta">Build 8 · Time</p>
+        <span class="status done">READY</span>
+        <h3>Holds, Expiry, and Waitlist Offers</h3>
+      </summary>
       <p>Pending bookings hold seats, expire on schedule, and freed seats are offered down the waitlist.</p>
-      <p><a href="build-08.html">Read Build 8</a></p>
-    </article>
+      <p class="card-actions"><a href="build-08.html">Read Build 8</a> <a href="#build-9">Next: Build 9</a></p>
+    </details>
 
-    <article class="card">
-      <p class="meta">Build 9 · Delivery</p>
-      <span class="status done">READY</span>
-      <h3>QR Tickets and Check-In</h3>
+    <details class="card build-card" id="build-9">
+      <summary>
+        <p class="meta">Build 9 · Delivery</p>
+        <span class="status done">READY</span>
+        <h3>QR Tickets and Check-In</h3>
+      </summary>
       <p>Signed ticket tokens rendered as QR codes, staff check-in, rate limits, and security headers.</p>
-      <p><a href="build-09.html">Read Build 9</a></p>
-    </article>
+      <p class="card-actions"><a href="build-09.html">Read Build 9</a> <a href="final.html">Next: Final evidence</a></p>
+    </details>
   </section>
 </main>
 
